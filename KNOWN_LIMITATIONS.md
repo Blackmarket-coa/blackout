@@ -1080,18 +1080,42 @@ For the source-of-truth triage with tier/owner detail see
     the account is gone. Moderators are the administrators in
     `BLACKOUT_ADMIN_USERS`.
 
-### Account deletion leaves earlier access tokens working (found 2026-11-22)
+### Shouts in a Den: access-checked, not encrypted; other Den links unchecked (2026-11-29)
 
--   **Where:** `packages/api/src/services/accountLifecycle.ts`
-    (`confirmAccountDeletion`), `packages/api/src/middleware/auth.ts`.
-    Record: `docs/security/coalition-caches-2026-11-22.md`, "Found on the
-    way".
--   **State:** deleting an account removes its user record and sign-in
-    artifacts, but an access token issued to it before, on another device for
-    instance, is still accepted until it expires. Checked: such a token still
-    creates a mutual-aid post after the deletion. Only the cache and consent
-    routes check that the account still exists. Data written this way belongs
-    to no account, so no later deletion erases it.
+-   **Where:** `packages/api/src/routes/coliseum.ts` (Shouts),
+    `services/roomMembershipGate.ts`. Record:
+    `docs/security/shouts-authorization-2026-11-29.md`.
+-   **Fixed 2026-11-29:** a Shout could name any string as its Den and was
+    readable signed out with its responses; a response's author could vote
+    for it; any signed-in person could open a live Match between two other
+    people from their exchange. Now a Den-associated Shout takes membership
+    of that room to attach, read, answer or vote under; authors cannot vote
+    for their own responses; formalizing is a challenge the other person must
+    accept, one per Shout.
+-   **Still true:** the API checks membership but stores a Den-associated
+    Shout's text and video address in the clear, unlike the Den's own
+    messages. A membership answer is remembered for 30 seconds. The
+    discussion-Den links on topics, challenge entries, Matches and coalition
+    feed items still take any room id from any signed-in person, and the
+    topic and entry links are first-writer-wins, so one request with a
+    made-up id leaves a topic without a working discussion.
+
+### Account deletion and access tokens (found 2026-11-22, fixed 2026-11-29)
+
+-   **Where:** `packages/api/src/middleware/auth.ts`,
+    `services/accountLifecycle.ts` (`confirmAccountDeletion`), migration
+    `107_deleted_accounts`. Record:
+    `docs/security/deleted-account-tokens-2026-11-29.md`.
+-   **Fixed 2026-11-29:** deleting an account revoked only the token that
+    confirmed it, and in Postgres even that revocation was deleted with the
+    account, so a token on another device worked for up to a day and could
+    write data nothing would erase. The deletion is now recorded for 25
+    hours (the account's id and two times) and every request refuses a token
+    of a recorded account, on every route and after a restart.
+-   **Still open:** an account row deleted by hand in the database leaves its
+    tokens valid until they expire. The simpler rule, refusing any token
+    whose account does not exist, is not in force: 283 of the API's tests
+    sign tokens for accounts they never create.
 
 ## Deferred multi-week workstreams
 
@@ -1711,16 +1735,23 @@ sections 5 and 7).
 
 ### Deploy workflows that have never run (2026-11-16)
 
-`deploy-web.yml` and `deploy-compose-prod.yml` start on a push to `main` (the
-second can also be started by hand). This repository's default branch is
-`develop` and there is no `main`, so neither has ever run: the Actions history
-showed no run of either on 2026-11-16. `docker.yml` builds images on a push to
-`main` or a `v*` tag, and `release.yml` on a `v*` tag; no tag exists. So
+`deploy-web.yml` and `deploy-compose-prod.yml` started on a push to `main`
+until 2026-11-29; both are now started by hand only, and `release.yml` asks
+the production webhook to deploy at tag time only when the repository
+variable `RELEASE_TAG_DEPLOYS_PRODUCTION` is `true`
+(`docs/security/release-controls-2026-11-29.md`). This repository's default
+branch is `develop` and there is no `main`, so neither had ever run: the
+Actions history showed no run of either on 2026-11-16. `docker.yml` builds
+images on a push to `main` or a `v*` tag, and `release.yml` on a `v*` tag; no
+tag exists. So
 merging to `develop` deploys nothing and publishes no image. Production is
 updated by running `deploy.sh` on the host
-(`infra/single-server-baseline/RUNBOOK.md`), which builds there from
-`origin/develop`. What is live is whatever that script last built, and nothing
-in this repository records which commit that was.
+(`infra/single-server-baseline/RUNBOOK.md`). Until 2026-11-29 that script
+reset the checkout to `origin/develop` and built whatever was there, and
+nothing recorded which commit was live. It now builds from the commit id it
+is given, labels each image with it, and writes each switch to
+`deploy-history.log` in the stack's directory; an image built before that
+carries no record of its commit.
 
 ### Release signoff
 

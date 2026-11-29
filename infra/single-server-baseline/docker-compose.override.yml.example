@@ -1,10 +1,11 @@
 # Production host override: what /opt/blackout-infra/docker-compose.override.yml
-# must contain (RUNBOOK §1 "Images"). deploy.sh runs `docker compose up` in that
+# must contain (RUNBOOK §1 "Images"). deploy.sh runs `docker compose` in that
 # directory, so Compose layers this file over docker-compose.yml automatically.
 #
-# It pins the three images deploy.sh builds locally — blackout-frontend:stable,
+# It pins the three image names the stack runs — blackout-frontend:stable,
 # blackout-api:hono, and the Synapse fork blackout-synapse:stable — plus their
-# healthchecks. The current docker-compose.yml already defaults to the same
+# healthchecks. deploy.sh builds each image under a tag of its commit, and
+# `deploy.sh promote` points these names at a build (RUNBOOK §7). The current docker-compose.yml already defaults to the same
 # images; the pins are kept so this file also reproduces production when layered
 # over an older base copy (ghcr.io/blackout/* / stock Synapse).
 #
@@ -21,7 +22,7 @@
 services:
 
   frontend:
-    image: blackout-frontend:stable
+    image: blackout-frontend:${FRONTEND_TAG:-stable}
     # Black Mask panel framing, off when unset: docs/black-mask-chat-panel-and-account-link.md step 2
     # environment:
     #   BLACK_MASK_FRAME_ANCESTORS: "chrome-extension://<32 letters a-p> https://<host>"
@@ -31,14 +32,17 @@ services:
     # deploy.sh from apps/blackout-server/docker/Dockerfile. Config, volumes and
     # networks come from docker-compose.yml; the fork uses the same /start.py
     # entrypoint and SYNAPSE_CONFIG_PATH contract as upstream.
-    image: blackout-synapse:stable
+    image: blackout-synapse:${SYNAPSE_TAG:-stable}
     # The fork image ships curl, not wget; a wget probe never goes healthy and
     # reverse-proxy (depends_on: service_healthy) would never start.
     healthcheck:
       test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8008/health >/dev/null || exit 1"]
 
   api:
-    image: blackout-api:hono
+    # The tag can be chosen for a one-off container (API_TAG=...), which is
+    # how deploy.sh asks a build it has not switched to yet whether these
+    # settings would let it start.
+    image: blackout-api:${API_TAG:-hono}
     # node:alpine image: busybox wget, no python. /health is the API's
     # unauthenticated readiness probe.
     healthcheck:
@@ -85,7 +89,7 @@ services:
       - bmc-bridge
 
   api-migrate:
-    image: blackout-api:hono
+    image: blackout-api:${API_TAG:-hono}
     container_name: blackout-api-migrate
     restart: "no"
     working_dir: /app

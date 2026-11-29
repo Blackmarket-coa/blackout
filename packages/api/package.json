@@ -19,6 +19,7 @@
         "migrate:up": "tsx src/db/migrate.ts up",
         "migrate:down": "tsx src/db/migrate.ts down",
         "migrate:status": "tsx src/db/migrate.ts status",
+        "env:check": "tsx src/scripts/envInventory.ts",
         "db:import-json": "tsx src/scripts/importJsonStoreToPostgres.ts",
         "db:verify-import": "tsx src/scripts/verifyJsonStoreImport.ts",
         "db:clean-demo-seed": "tsx src/scripts/cleanCoalitionDemoSeed.ts"

@@ -10,7 +10,8 @@
 # reloads, so a Martin that cannot start can keep the whole site's nginx from
 # starting. This exits 0 when martin.yaml names no fonts directory, or when the
 # fonts are there and the martin service mounts them; otherwise it says what to
-# copy from the repository and exits 1. deploy.sh runs it before recreating.
+# copy from the repository and exits 1. Run it before recreating Martin
+# (deploy.sh does not recreate it).
 set -euo pipefail
 
 dir="${1:-.}"

@@ -24,6 +24,7 @@ import { readAuthRuntimeConfig } from '../services/auth';
 import { readCorsRuntimeConfig } from './cors';
 import { readRedisRuntimeConfig } from './redis';
 import { readDatabaseUrl } from './postgres';
+import { parseProxyHops, parseTrustedProxies } from '../middleware/client-address';
 
 const PrimitiveEnvSchema = z.object({
     NODE_ENV: z.enum(['development', 'production', 'test']).optional(),
@@ -53,6 +54,15 @@ const msg = (e: unknown): string => (e instanceof Error ? e.message : String(e))
 const isSet = (name: string, env: NodeJS.ProcessEnv): boolean => {
     const v = env[name];
     return typeof v === 'string' && v.trim().length > 0;
+};
+
+/** The values services/mailer.ts accepts for `MAIL_PROVIDER`. */
+const MAIL_PROVIDERS: readonly string[] = ['resend', 'smtp', 'resend-failover-smtp', 'console'];
+
+/** `BLACKOUT_BUILD_COMMIT` when it is a commit id, else `'unknown'`. */
+export const buildCommitOf = (env: NodeJS.ProcessEnv = process.env): string => {
+    const value = (env.BLACKOUT_BUILD_COMMIT ?? '').trim().toLowerCase();
+    return /^[0-9a-f]{7,40}$/.test(value) ? value : 'unknown';
 };
 
 /**
@@ -110,11 +120,49 @@ export const validateEnv = (env: NodeJS.ProcessEnv = process.env): EnvValidation
             'DATABASE_URL is required when BLACKOUT_DB_MODE=postgres.'
         );
     }
+    // Outbound mail (services/mailer.ts). Already fatal in production, but only
+    // after the API had started listening: initMailerFromEnv throws from a
+    // promise the boot does not wait for. Reported here with everything else.
+    const mailProvider = (env.MAIL_PROVIDER ?? '').trim().toLowerCase();
+    const mailProviderKnown = MAIL_PROVIDERS.includes(mailProvider);
+    if (isProd && !mailProviderKnown) {
+        fatal.push(
+            mailProvider === ''
+                ? `MAIL_PROVIDER must be set in production (${MAIL_PROVIDERS.join(', ')}).`
+                : `MAIL_PROVIDER is not one of ${MAIL_PROVIDERS.join(', ')}.`
+        );
+    }
+    // Whose address a request is counted against (middleware/client-address.ts).
+    // An entry that cannot be read is dropped from the allowlist; if that
+    // leaves it empty the API silently goes back to counting hops. A typo in
+    // this list must stop the boot, not change who is rate-limited.
+    const trustedProxies = parseTrustedProxies(env.TRUSTED_PROXY_CIDRS);
+    if (trustedProxies.rejected.length > 0) {
+        const shown = trustedProxies.rejected.slice(0, 5).map((entry) => entry.slice(0, 48));
+        (isProd ? fatal : warnings).push(
+            `TRUSTED_PROXY_CIDRS: ${trustedProxies.rejected.length} entr${
+                trustedProxies.rejected.length === 1 ? 'y is' : 'ies are'
+            } not an address or CIDR range (${shown.join(', ')}). Fix or remove ${
+                trustedProxies.rejected.length === 1 ? 'it' : 'them'
+            }.`
+        );
+    }
+    const trustedProxyHops = parseProxyHops(env.TRUSTED_PROXY_HOPS);
 
     // 4. Advisory warnings — never fatal (strictly non-breaking).
     if (isProd && !isSet('INTERNAL_METRICS_TOKEN', env)) {
         warnings.push(
             'INTERNAL_METRICS_TOKEN unset: /metrics returns 503 in production until set.'
+        );
+    }
+    if (isProd && trustedProxies.size === 0 && trustedProxies.rejected.length === 0) {
+        warnings.push(
+            `TRUSTED_PROXY_CIDRS unset: the client address is entry ${trustedProxyHops} from the right of X-Forwarded-For, whoever connected. Set it to the network the reverse proxy reaches the API on.`
+        );
+    }
+    if (isProd && mailProvider === 'console') {
+        warnings.push(
+            'MAIL_PROVIDER=console: no mail is sent. E-mail verification, password reset and account-deletion confirmation cannot be completed by mail.'
         );
     }
     if (isProd && (env.STEGO_KEY ?? 'local-stego-key') === 'local-stego-key') {
@@ -168,6 +216,13 @@ export const validateEnv = (env: NodeJS.ProcessEnv = process.env): EnvValidation
         livekitConfigured: livekitSet === livekitVars.length,
         oidcConfigured: oidcSet === oidcVars.length,
         linkedAccountKeysConfigured: isSet('LINKED_ACCOUNT_ENCRYPTION_KEYS', env),
+        mailProvider: mailProviderKnown ? mailProvider : 'unset',
+        // How many proxy addresses or ranges are trusted (0: hop counting).
+        trustedProxies: trustedProxies.size,
+        trustedProxyHops,
+        // The commit the image was built from, when the build recorded one
+        // (infra/single-server-baseline/deploy.sh does). A commit id only.
+        buildCommit: buildCommitOf(env),
         fatalCount: fatal.length,
         warningCount: warnings.length,
     };

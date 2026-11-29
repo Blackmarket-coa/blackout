@@ -64,6 +64,7 @@
         "guard:sops-recipients": "node tools/ci/check-sops-recipients.mjs",
         "guard:embed-proxy-framing": "node tools/ci/check-embed-proxy-framing.mjs",
         "test:guard:embed-proxy-framing": "node --test tools/ci/check-embed-proxy-framing.test.mjs",
+        "test:ops:baseline-scripts": "node --test tools/ci/baseline-deploy.test.mjs tools/ci/baseline-backup.test.mjs",
         "test:guard:deaddrop-parity": "node --import tsx --test tools/ci/deaddrop-envelope-parity.test.ts",
         "test:plugins:publishing-key": "node --test tools/plugins/publishing-key.test.mjs",
         "guard:cors-allowlist": "node tools/ci/check-cors-allowlist.mjs",

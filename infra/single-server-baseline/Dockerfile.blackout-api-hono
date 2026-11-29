@@ -6,8 +6,9 @@
 # automatically.
 #
 # Build context: repo root (COPYs top-level lockfile + apps/ + packages/).
+# deploy.sh builds it from an export of one commit, tagged by that commit:
 #   docker build -f infra/single-server-baseline/Dockerfile.blackout-api-hono \
-#     -t blackout-api:hono .
+#     --build-arg BLACKOUT_BUILD_COMMIT=<sha> -t blackout-api:hono-<sha12> .
 
 FROM node:22.22.3-alpine
 
@@ -21,6 +22,15 @@ COPY packages ./packages
 
 RUN pnpm install --frozen-lockfile
 RUN pnpm --filter @blackout/api build
+
+# The commit this image was built from (deploy.sh passes it). The API logs it
+# at boot (env_validation_summary, buildCommit) and it is on the image:
+#   docker image inspect --format '{{ index .Config.Labels "org.opencontainers.image.revision" }}' <image>
+# Declared after the install and build above, so a new commit reuses those
+# layers when the files they copy have not changed.
+ARG BLACKOUT_BUILD_COMMIT=unknown
+ENV BLACKOUT_BUILD_COMMIT=${BLACKOUT_BUILD_COMMIT}
+LABEL org.opencontainers.image.revision=${BLACKOUT_BUILD_COMMIT}
 
 EXPOSE 3001
 

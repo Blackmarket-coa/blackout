@@ -249,7 +249,10 @@ from radio into encrypted rooms; live tracking.
    `.well-known` documents (and move the placeholder page behind it or to
    another name), or decide that this deployment does not federate and say so.
 2. **Deploys.** Retarget the deploy workflows to `develop`, or remove them and
-   let the runbook's `deploy.sh` be the only path.
+   let the runbook's `deploy.sh` be the only path. (2026-11-29: neither yet;
+   the workflows no longer start on a push or a tag by themselves, and
+   `deploy.sh` takes a named commit. The decision is still open.
+   [Record](../security/release-controls-2026-11-29.md).)
 3. **Lightning as a rail**, with the Free Black Market and counsel. Until then
    zaps are out.
 4. **Who signs for a coalition's shared Nostr account** (a remote signer, or a

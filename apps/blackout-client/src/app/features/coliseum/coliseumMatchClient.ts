@@ -209,10 +209,24 @@ export function fetchColiseumBriefs(
 
 // --- Shouts ---
 
+/**
+ * What the person looking can do about turning a Shout's exchange into a
+ * Match. Only the two people in the exchange may ask (`canPropose`), asking
+ * sends the other one a challenge they must accept, and a Shout has at most
+ * one standing Match (`matchId`).
+ */
+export interface ShoutGraduation {
+    canPropose: boolean;
+    opponentId?: string;
+    matchId?: string;
+}
+
 export interface ShoutDetailResponse {
     shout: ColiseumShout;
     drops: RankedResponseDrop[];
     bilateral: unknown;
+    /** Absent from servers older than 2026-11-29. */
+    graduation?: ShoutGraduation;
 }
 
 export function fetchColiseumShouts(

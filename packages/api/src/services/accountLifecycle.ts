@@ -397,6 +397,9 @@ export const confirmAccountDeletion = (
     // them), its own finds and reports, and its consent records.
     db.eraseCoalitionCacheDataForUser(record.userId);
     db.purgeUserAuthArtifacts(record.userId);
+    // Remembered before the account goes, so every access token it still
+    // holds, on any device, is refused from here on (middleware/auth.ts).
+    db.recordDeletedAccount(record.userId);
     db.deleteUser(record.userId);
     return { kind: 'ok', userId: record.userId };
 };

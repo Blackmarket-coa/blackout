@@ -138,6 +138,10 @@ const OVERRIDES: Record<string, DescriptorOverride> = {
         keyOf: (r) => `${r.assetId}::${r.reporterId}`,
         conflictColumns: ['asset_id', 'reporter_id'],
     },
+    deletedAccounts: {
+        keyOf: (r) => String(r.userId),
+        conflictColumns: ['user_id'],
+    },
     coalitionCacheFinds: {
         keyOf: (r) => `${r.cacheId}::${r.finderId}`,
         conflictColumns: ['cache_id', 'finder_id'],
@@ -513,6 +517,7 @@ const ALL_MAP_NAMES = [
     'coalitionCacheReports',
     'coalitionExclusionZones',
     'userConsents',
+    'deletedAccounts',
     'memberProfiles',
     'profileWallPosts',
     'canopyDirectoryEntries',
@@ -847,6 +852,8 @@ export const MUTATOR_SPECS: Record<string, MutatorSpec> = {
     revokeRefreshTokensForUser: revokeRefreshTokensWhere('user_id'),
     revokeSession: upsert('revokedSessions'),
     pruneExpiredRevokedSessions: pruneWhere('revokedSessions', 'expires_at <= $1'),
+    recordDeletedAccount: upsert('deletedAccounts'),
+    pruneExpiredDeletedAccounts: pruneWhere('deletedAccounts', 'expires_at <= $1'),
     createMessage: upsert('messages'),
     createVote: upsert('votes'),
     castVote: upsert('voteEntries'),

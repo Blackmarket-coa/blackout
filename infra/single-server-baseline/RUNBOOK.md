@@ -38,19 +38,29 @@ No database or Redis ports are published to the host.
 The three application images are built on the host by `deploy.sh`; none of
 them is pulled from a registry:
 
-| Service    | Image                      | Built from                                                                                                       |
+| Service    | Image the stack runs       | Built from                                                                                                       |
 | ---------- | -------------------------- | ---------------------------------------------------------------------------------------------------------------- |
 | `frontend` | `blackout-frontend:stable` | `apps/blackout-client/Dockerfile` (context: repo root)                                                           |
 | `api`      | `blackout-api:hono`        | `infra/single-server-baseline/Dockerfile.blackout-api-hono` (Hono `@blackout/api`, context: repo root)           |
 | `synapse`  | `blackout-synapse:stable`  | `apps/blackout-server/docker/Dockerfile` — the Blackout Synapse fork (`1.98.0+blackout.1`), not upstream Synapse |
 
 `docker-compose.yml` defaults to these tags (`FRONTEND_TAG`, `API_TAG`,
-`SYNAPSE_TAG` in `.env`). `deploy.sh` also builds `blackout-api:stable` and
-`blackout-api:stable-pg` (the legacy Python service under
-`apps/blackout-server/services/blackout-api`); this stack does not run them.
+`SYNAPSE_TAG` in `.env`).
 
-`deploy.sh` runs `docker compose up` in `$INFRA_DIR` (default
-`/opt/blackout-infra`), so Compose layers that directory's
+`deploy.sh build --commit <sha>` builds each image from an export of that one
+commit and tags it by the commit: `blackout-frontend:<sha12>`,
+`blackout-api:hono-<sha12>`, `blackout-synapse:<sha12>`, each labelled
+`org.opencontainers.image.revision=<sha>`. A build changes nothing that runs.
+`deploy.sh promote` (section 7) is what points a tag from the table at a
+built image. The legacy Python service
+(`apps/blackout-server/services/blackout-api`, tags `blackout-api:stable` and
+`stable-pg`) is built only on request (`build --services legacy-api`); this
+stack does not run it.
+
+`deploy.sh` runs `docker compose` in `$INFRA_DIR` (default
+`/opt/blackout-infra`; the first-install steps below and the systemd units
+say `/opt/blackout`: on a host they must be one directory, so set `INFRA_DIR`
+or the units' paths to match), so Compose layers that directory's
 `docker-compose.override.yml` over `docker-compose.yml`. That host override
 is not tracked in git; `docker-compose.override.yml.example` is the committed
 copy of what it must contain:
@@ -111,15 +121,17 @@ docker network create --internal bmc-bridge
 ```
 
 Build the images (see "Images" above) before the first `docker compose up`;
-they are local tags, so `up` has nothing to pull. These are the build steps
-`deploy.sh` runs (it also resets `REPO_DIR` to `origin/develop` and recreates
-the stack, so use it for later deploys, not for first boot):
+they are local tags, so `up` has nothing to pull. On a first boot there is no
+running service for `deploy.sh promote` to switch, so name the built images
+by hand once:
 
 ```bash
 cd <repo-checkout>
-docker build -f apps/blackout-client/Dockerfile -t blackout-frontend:stable .
-docker build -f infra/single-server-baseline/Dockerfile.blackout-api-hono -t blackout-api:hono .
-(cd apps/blackout-server && DOCKER_BUILDKIT=1 docker build -f docker/Dockerfile -t blackout-synapse:stable .)
+SHA=<the commit to run>            # a commit id, not a branch name
+./infra/single-server-baseline/deploy.sh build --commit "$SHA"
+docker tag "blackout-frontend:${SHA:0:12}" blackout-frontend:stable
+docker tag "blackout-api:hono-${SHA:0:12}" blackout-api:hono
+docker tag "blackout-synapse:${SHA:0:12}" blackout-synapse:stable
 ```
 
 6. Render templated configs:
@@ -231,81 +243,208 @@ sudo systemctl enable --now blackout-backup.timer
 sudo systemctl enable --now blackout-certbot-renew.timer
 ```
 
-## 6) Backup hooks and schedule
+`blackout-stack.service` starts what the compose files define, with the
+images already on the host: it does not pull, does not remove containers it
+does not know, and stopping it stops the containers without removing them.
+It does not deploy; section 7 does.
 
-Backup hook script: `backup/backup.sh`
+## 6) Backups and checking them
 
-Captured artifacts:
+`backup/backup.sh` writes one directory per run under `BACKUP_ROOT`
+(`/var/backups/blackout`), named by UTC time:
 
--   Postgres logical dump (`postgres.sql.gz`)
--   Synapse volumes archive (`synapse-data-media.tgz`)
--   Rendered Synapse and coturn config
--   Compose manifest and `.env`
--   SHA256 manifest
+| File                         | What                                                                                                                                                                 |
+| ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `db-<name>.dump`             | Every database in the stack's PostgreSQL, one file each, in `pg_dump`'s custom format: Synapse's (`POSTGRES_DB`), the API's (`blackout_api`), `spatial`, `metabase`. |
+| `globals.sql`                | The roles and their password hashes (`pg_dumpall --globals-only`). Without it a restored `blackout_api` has no owner.                                                |
+| `volume-<name>.tgz`          | The named volumes in `BACKUP_VOLUMES`: by default Synapse's data (which holds the **homeserver's signing key**) and its media store.                                 |
+| `config-*`                   | `docker-compose.yml`, `docker-compose.override.yml`, `.env`, the rendered Synapse and coturn configuration.                                                          |
+| `MANIFEST.txt`, `SHA256SUMS` | What was dumped, which images were running, and a checksum of every file.                                                                                            |
 
-Manual run:
+A backup is everything needed to be this server: its secrets, its signing
+key, every account's data. The script writes it readable by root only, and
+tightens `BACKUP_ROOT` itself to `0700` (the script it replaces left both
+open to every local user). Set `BACKUP_AGE_RECIPIENT` to an
+[age](https://age-encryption.org) **public** key (in `.env`) and every file
+of the backup is encrypted to it; keep the private key off this server.
+Without it the script says so at the end of every run.
+
+A run that fails leaves a directory ending `.incomplete` and deletes nothing.
+Retention (`RETENTION_DAYS`, default 14; `0` keeps everything) removes only
+directories this script made, or the script before it. The script refuses to
+start with less than `MIN_FREE_MB` (2048) free under `BACKUP_ROOT`.
+
+Not in a backup, by decision or by omission:
+
+-   The other volumes: `blackout-api-data` (unused while the API runs on
+    PostgreSQL; VOD recordings when that is switched on), `blackout-draupnir-data`,
+    Redis, coturn, ClickHouse, the certificates. Add names to `BACKUP_VOLUMES`
+    to include them.
+-   A copy anywhere else. The backups are on the disk the data is on; getting
+    them off the host is not something this repository does.
+-   One instant across databases: each database is consistent in itself, and
+    they are dumped one after another, seconds apart.
+
+Manual run, and the timer (every six hours):
 
 ```bash
 sudo systemctl start blackout-backup.service
-```
-
-Check timer:
-
-```bash
 systemctl list-timers blackout-backup.timer
 ```
 
-## 7) Rollback procedure
+### Checking a backup
 
-### A) Application image rollback
-
-Images are local builds, so there is nothing to `pull`. Before a deploy,
-keep the running image under a second tag, e.g.
-`docker tag blackout-api:hono blackout-api:hono-prev` (same for
-`blackout-frontend:stable` / `blackout-synapse:stable`).
-
-1. Point the service back at the retained tag: set `FRONTEND_TAG` /
-   `API_TAG` / `SYNAPSE_TAG` in `.env`, and the matching `image:` line in
-   `docker-compose.override.yml` (the override's pin wins over `.env`). Or
-   rebuild the previous commit with the commands in `deploy.sh`.
-2. Re-deploy:
+`pg_dump` succeeding is not a restore. `backup/restore-check.sh` restores a
+backup into a PostgreSQL container of its own, with no network, reports what
+came back, and removes the container. It does not connect to, stop or change
+the running stack, and it writes nothing into the backup.
 
 ```bash
-docker compose up -d frontend api synapse reverse-proxy
+sudo RESTORE_CHECK_IMAGE=postgis/postgis:16-3.4-alpine \
+    /opt/blackout/backup/restore-check.sh /var/backups/blackout/<STAMP>
+# an encrypted backup also needs: BACKUP_AGE_IDENTITY=/path/to/private-key
 ```
 
-3. Validate health endpoints.
+`RESTORE_CHECK_IMAGE` must be the image the stack's `postgres` service runs
+(the `spatial` database needs PostGIS). The restored copy needs as much disk
+as the databases, until the container is removed at the end. For the API's
+database the report names the last migration applied: the build that reads
+this backup must have it (section 7).
 
-### B) Full stack rollback from backup
+## 7) Deploying and going back
 
-1. Stop stack:
+`deploy.sh` takes a commit id and does one thing at a time:
 
 ```bash
-docker compose down
+cd <repo-checkout>/infra/single-server-baseline
+./deploy.sh build   --commit <sha>                      # builds; changes nothing that runs
+./deploy.sh plan    --commit <sha>                      # read-only: what a promote would do
+./deploy.sh promote --commit <sha> --services "api"     # a dry run
+./deploy.sh promote --commit <sha> --services "api" --yes
 ```
 
-2. Restore Synapse/config snapshots from chosen backup directory.
-3. Restore DB:
+-   It does not touch the checkout: no fetch, pull, reset or clean. The
+    images are built from `git archive <sha>`, so uncommitted or divergent
+    work in the checkout is neither used nor lost. Bring the commit in
+    yourself first; a `git fetch` does not change the working tree.
+-   `promote` switches only the services named (`frontend`, `api`,
+    `synapse`), one at a time, with `docker compose up -d --no-deps`. Before
+    each it keeps the image the service was running as
+    `<repository>:rollback-<time>` and writes the switch to
+    `$INFRA_DIR/deploy-history.log`.
+-   It pulls, prunes, force-recreates and takes down nothing, and it does not
+    roll back by itself: a service that does not come up healthy is left as
+    it is, with the command that points it back.
+-   nginx resolved its upstreams' addresses when it last loaded its
+    configuration. Pass `--reload-proxy` to have the script run `nginx -t`
+    and `nginx -s reload` in `reverse-proxy` after the switch, or do it
+    yourself when requests to a recreated service fail.
+-   Martin and the reverse proxy are not recreated. After changing Martin's
+    definition or its fonts: `./martin/check-fonts.sh "$INFRA_DIR"`, then
+    `docker compose up -d --no-deps martin` from `$INFRA_DIR`.
+
+### Migrations
+
+The API applies its pending migrations when it starts
+(`BLACKOUT_DB_MIGRATE_ON_START`, on unless `0`), and the override's
+`api-migrate` one-shot does the same when Compose starts `api` with its
+dependencies. So switching the API image is also a schema change whenever
+the new commit carries a migration the database does not have.
+
+`plan` asks the running API which migrations the database has (`migrate
+status`, read-only) and compares them with the commit's files. `promote`
+refuses while any are pending unless `--allow-migrations` is passed, refuses
+outright when the database has migrations the commit does not, and records
+what it was about to apply. Take a backup first.
+
+Synapse upgrades its own schema when it starts and cannot go back by
+switching images: back up before promoting `synapse`.
+
+### Settings
+
+A production API exits at boot when its settings are not usable (no
+`MAIL_PROVIDER`, an entry of `TRUSTED_PROXY_CIDRS` that is not an address,
+and the rest of `config/env.ts`). `plan` starts a one-off container of the
+candidate image, beside the running API, to run that validation
+(`env:check`) against the stack's current settings, and `promote` refuses a
+build they would stop. It can do so where the stack's files name the image
+as `blackout-api:${API_TAG:-hono}`, as `docker-compose.yml` and the example
+override do; where a file names it outright, `plan` says the check was not
+made. `env:check` prints names and validation messages, never a value.
+
+### A) Going back to the previous image
 
 ```bash
-docker compose up -d postgres
-zcat /var/backups/blackout/<STAMP>/postgres.sql.gz | docker compose exec -T postgres psql -U ${POSTGRES_USER} ${POSTGRES_DB}
+./deploy.sh rollback --services "frontend"          # a dry run
+./deploy.sh rollback --services "frontend" --yes
 ```
 
-4. Start services:
+It points the service back at the image the last promote kept. The images
+of earlier builds are still on the host under their commit tags
+(`docker image ls blackout-api`).
 
-```bash
-docker compose up -d
-```
+### Going back across a migration
+
+**An older API image does not start against a database a newer one has
+migrated.** In production the API checks the applied migrations against the
+files it ships and exits when one is missing (`applied but missing on disk`).
+So after a promote that applied migrations, the kept image is not a way back
+by itself, and `deploy.sh rollback` refuses until told `--schema-reverted`.
+The order, each step a decision:
+
+1.  Back up (`backup/backup.sh`). A down migration drops what its up
+    migration added, with the data in it.
+2.  Stop the API: `docker compose stop api`.
+3.  Revert the migrations **from the newer image**, which is the one that has
+    their down files. `<N>` is the number of the last migration the older
+    image has; `migrate status` run from the older image prints the exact
+    command:
+
+    ```bash
+    docker compose run --rm --no-deps api \
+        pnpm --filter @blackout/api migrate:down -- --target <N>
+    ```
+
+4.  `./deploy.sh rollback --services "api" --schema-reverted --yes`.
+
+Migrations below `007` have no down file. `BLACKOUT_DB_VERIFY_CHECKSUMS=0`
+switches the check off and lets an older image start against a newer schema;
+whether it then works depends on what the migration changed, so it is a
+last resort, not a rollback.
+
+### B) Restoring from a backup
+
+Restoring replaces data. Check the backup first (section 6), and restore
+into the running stack only as a decision of its own.
+
+1.  Stop what writes: `docker compose stop api synapse`. PostgreSQL stays up.
+2.  Roles, if the server is a new one:
+    `docker compose exec -T postgres psql -U "$POSTGRES_USER" -d postgres < globals.sql`
+3.  Each database, into an empty database of the same name:
+
+    ```bash
+    docker compose exec -T postgres createdb -U "$POSTGRES_USER" <name>
+    docker compose exec -T postgres pg_restore -U "$POSTGRES_USER" -d <name> --exit-on-error \
+        < /var/backups/blackout/<STAMP>/db-<name>.dump
+    ```
+
+4.  The Synapse volumes, with Synapse stopped, into the volumes named in the
+    archive names. **Restore the signing key in the data volume; never let
+    Synapse generate a new one for an existing server name.**
+5.  Start an API image that has every migration the restored database has
+    (`MANIFEST.txt` names the image that was running), then Synapse.
 
 ## 8) Disaster recovery (new host)
 
 1. Provision new host, install Docker + Compose.
-2. Restore `/opt/blackout` folder (compose + configs + `.env`).
-3. Restore backup directory under `/var/backups/blackout`.
-4. Recreate named volumes.
-5. Restore database dump and Synapse archives.
-6. Start stack with `docker compose up -d`.
+2. Restore the stack directory from a backup's `config-*` files (compose
+   files, `.env`, the Synapse and coturn configuration).
+3. Build or load the application images for the commit the backup's
+   `MANIFEST.txt` names.
+4. Start `postgres` alone, then restore the roles and each database as in
+   section 7 B.
+5. Restore the Synapse volumes, signing key included.
+6. Start the stack with `docker compose up -d`.
 7. Re-point DNS A records to new host IP.
 8. Validate endpoints and federation.
 
@@ -470,8 +609,8 @@ Expected outcomes:
     `frontend` is down, too slow or sends a broken header block, it keeps its
     usual headers.
 -   Setting, changing or removing `BLACK_MASK_FRAME_ANCESTORS` takes effect
-    only when the container is recreated: `docker compose up -d frontend`, or
-    `docker compose up -d --force-recreate frontend` as `deploy.sh` does.
+    only when the container is recreated: `docker compose up -d --no-deps
+frontend` (Compose recreates a container whose environment changed).
     `docker compose restart frontend` keeps the environment the container was
     created with. After removing the variable, `/embed` must show
     `X-Frame-Options: DENY` and `frame-ancestors 'none'` again; if it still
@@ -601,9 +740,9 @@ Public access is via the nginx `/tiles/` location on the chat origin
 and on `api.theblackout.app`. The client's coalition map draws its
 background from `basemap.pmtiles` only, which `martin/fetch-basemap.sh`
 downloads; without it the map shows its pins on a plain background.
-`deploy.sh` checks that Martin's fonts are in `$INFRA_DIR` and mounted
-(`martin/check-fonts.sh`), then recreates Martin with the other services.
-After a new basemap, from `$INFRA_DIR`:
+`martin/check-fonts.sh "$INFRA_DIR"` checks that Martin's fonts are in the
+stack's directory and mounted; run it before recreating Martin. `deploy.sh`
+does not recreate Martin (section 7). After a new basemap, from `$INFRA_DIR`:
 `docker compose up -d --no-deps --force-recreate martin`.
 
 Bootstrap, basemap download, and the existing-volume migration path

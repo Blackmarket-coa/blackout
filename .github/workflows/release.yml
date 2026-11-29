@@ -228,23 +228,32 @@ jobs:
                       artifacts/**/*.pem
                       artifacts/**/*.bundle
 
-            # Runs at tag time, before anyone has looked at the draft above:
-            # pushing a v* tag deploys the server. Only the GitHub release
-            # waits for a person.
+            # Off unless the repository variable RELEASE_TAG_DEPLOYS_PRODUCTION
+            # is 'true'. This step runs at tag time, before anyone has looked
+            # at the draft above; it used to run always, so pushing a v* tag
+            # (to publish desktop builds, say) also asked the production
+            # server to deploy. Tagging a release and changing production are
+            # two decisions. docs/security/release-controls-2026-11-29.md
             - name: Deploy to production
+              if: vars.RELEASE_TAG_DEPLOYS_PRODUCTION == 'true'
               run: |
                   curl --fail --show-error -X POST "$PRODUCTION_DEPLOY_WEBHOOK"
               env:
                   PRODUCTION_DEPLOY_WEBHOOK: ${{ secrets.PRODUCTION_DEPLOY_WEBHOOK }}
 
-            # The message used to say the release "is live". The deploy was
-            # requested above, but the GitHub release is a draft until a
-            # person publishes it, so the message says both. The tag name is
-            # passed through the environment, not interpolated into the
-            # script: whoever pushes a tag chooses its name.
+            # The message says what happened: whether a production deploy was
+            # requested above, and that the GitHub release is a draft until a
+            # person publishes it. The tag name is passed through the
+            # environment, not interpolated into the script: whoever pushes a
+            # tag chooses its name.
             - name: Notify Matrix room of new release
               run: |
-                  MESSAGE="🚀 Blackout $TAG: production deploy requested; the GitHub release is a draft until a person publishes it."
+                  if [ "$DEPLOY_REQUESTED" = "true" ]; then
+                    DEPLOY="production deploy requested"
+                  else
+                    DEPLOY="nothing was deployed"
+                  fi
+                  MESSAGE="🚀 Blackout $TAG: $DEPLOY; the GitHub release is a draft until a person publishes it."
                   curl --fail --show-error -X POST \
                     -H "Authorization: Bearer $MATRIX_ACCESS_TOKEN" \
                     -H "Content-Type: application/json" \
@@ -252,6 +261,7 @@ jobs:
                     -d "{\"msgtype\":\"m.text\",\"body\":\"${MESSAGE}\"}"
               env:
                   TAG: ${{ github.ref_name }}
+                  DEPLOY_REQUESTED: ${{ vars.RELEASE_TAG_DEPLOYS_PRODUCTION == 'true' }}
                   MATRIX_HOMESERVER: ${{ secrets.MATRIX_HOMESERVER }}
                   MATRIX_ACCESS_TOKEN: ${{ secrets.MATRIX_ACCESS_TOKEN }}
                   MATRIX_ROOM_ID: ${{ secrets.MATRIX_ROOM_ID }}

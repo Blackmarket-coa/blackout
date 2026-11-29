@@ -119,9 +119,9 @@ directory.
     docker compose exec reverse-proxy nginx -t && docker compose exec reverse-proxy nginx -s reload
     ```
 
-`deploy.sh` runs the same check and then recreates Martin with the other
-services, so a deploy takes a changed Martin definition at once instead of
-at Martin's next restart. The script needs `curl` and the `pmtiles` CLI
+`deploy.sh` switches the application images only: it does not recreate Martin
+or the reverse proxy, so a changed Martin definition takes effect when you run
+the commands above. The basemap script needs `curl` and the `pmtiles` CLI
 (<https://github.com/protomaps/go-pmtiles>); details in
 `martin/pmtiles/README.md`. It takes only builds of Protomaps' version 4
 schema, which the client's style is for. The whole planet is about 140 GB

@@ -1,4 +1,5 @@
 import type { Context, Next } from 'hono';
+import { clientAddress } from './client-address';
 import { readRedisRuntimeConfig } from '../config/redis';
 import { getAuthUser } from './require-user';
 import { log } from '../telemetry/logger';
@@ -111,34 +112,10 @@ export const setDefaultRateLimitStore = (store: RateLimitStore | null): void => 
     defaultStoreInit = store ? Promise.resolve(store) : null;
 };
 
-// Number of trusted reverse-proxy hops in front of the API (e.g. Caddy /
-// Cloudflared terminating TLS). Each trusted hop appends its caller to the
-// RIGHT of `X-Forwarded-For`, so the client's real address is the Nth entry
-// from the right, where N = TRUSTED_PROXY_HOPS. Defaults to 1.
-const parsedHops = Number.parseInt(process.env.TRUSTED_PROXY_HOPS ?? '', 10);
-const TRUSTED_PROXY_HOPS = Number.isFinite(parsedHops) && parsedHops > 0 ? parsedHops : 1;
-
-const clientKey = (c: Context, bucket: string): string => {
-    // Take the address our trusted proxy appended, counting from the RIGHT. Taking
-    // the *left*-most (first) value trusts a client-injected header, which lets an
-    // attacker rotate `X-Forwarded-For` to evade the limit (e.g. on login /
-    // password-reset). Fall back to x-real-ip, then a constant.
-    const fwd = c.req.header('x-forwarded-for');
-    const chain = fwd
-        ? fwd
-              .split(',')
-              .map((part) => part.trim())
-              .filter(Boolean)
-        : [];
-    let ip: string;
-    if (chain.length > 0) {
-        const idx = Math.max(0, chain.length - TRUSTED_PROXY_HOPS);
-        ip = chain[idx] ?? chain[0]!;
-    } else {
-        ip = (c.req.header('x-real-ip') ?? 'local').trim() || 'local';
-    }
-    return `${bucket}:${ip}`;
-};
+// Which address a request is counted against is decided in one place, and it
+// is never the client-supplied end of `X-Forwarded-For` (client-address.ts:
+// `TRUSTED_PROXY_CIDRS`, or the Nth entry from the right, `TRUSTED_PROXY_HOPS`).
+const clientKey = (c: Context, bucket: string): string => `${bucket}:${clientAddress(c)}`;
 
 export function createRateLimit(options: RateLimitOptions) {
     const { bucket, windowMs, maxRequests, store: providedStore, identify, failClosed } = options;

@@ -34,7 +34,10 @@
  *     set replaces a map's value);
  *   - one of those five files includes a file other than the known ones (site
  *     file: security-headers.conf and hsts.conf; nginx.conf: mime.types,
- *     proxy-common.conf and sites-enabled/*.conf; the snippets: none);
+ *     proxy-common.conf, trusted-proxies.d/*.conf and sites-enabled/*.conf;
+ *     the snippets: none);
+ *   - a file the repository ships in trusted-proxies.d/ holds anything but
+ *     `set_real_ip_from` lines;
  *   - a location in the web host's server block sets add_header, directly or
  *     by including hsts.conf, without restoring security-headers.conf, or sets
  *     its own X-Frame-Options or CSP.
@@ -49,7 +52,7 @@
  * Run: pnpm guard:embed-proxy-framing
  */
 
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
@@ -61,12 +64,14 @@ export const STACKS = [
         site: 'infra/nginx/sites-available/theblackout.app.conf',
         snippets: 'infra/nginx/snippets',
         main: 'infra/nginx/nginx.conf',
+        trustedProxies: 'infra/nginx/trusted-proxies.d',
     },
     {
         name: 'infra/single-server-baseline',
         site: 'infra/single-server-baseline/nginx/sites-available/theblackout.app.conf',
         snippets: 'infra/single-server-baseline/nginx/snippets',
         main: 'infra/single-server-baseline/nginx/nginx.conf',
+        trustedProxies: 'infra/single-server-baseline/nginx/trusted-proxies.d',
     },
 ];
 
@@ -107,11 +112,21 @@ const PANEL_VARS = [URI_VAR, UPSTREAM_VAR, COMPLETE_VAR, XFO_VAR, CSP_VAR, ECHO_
 const HSTS_INCLUDE = '/etc/nginx/snippets/hsts.conf';
 const SECURITY_INCLUDE = '/etc/nginx/snippets/security-headers.conf';
 const SITE_INCLUDES = [SECURITY_INCLUDE, HSTS_INCLUDE];
+export const TRUSTED_PROXIES_INCLUDE = '/etc/nginx/trusted-proxies.d/*.conf';
 export const MAIN_INCLUDES = [
     '/etc/nginx/mime.types',
     '/etc/nginx/snippets/proxy-common.conf',
+    TRUSTED_PROXIES_INCLUDE,
     '/etc/nginx/sites-enabled/*.conf',
 ];
+/*
+ * trusted-proxies.d/ names the front proxies whose X-Forwarded-For nginx
+ * believes (docs/security/forwarded-headers-2026-11-29.md). It is the one
+ * place a host is meant to add files of its own, so the files the repository
+ * ships there may hold `set_real_ip_from` lines and nothing else: no headers,
+ * no includes, no variables.
+ */
+export const TRUSTED_PROXIES_DIRECTIVES = ['set_real_ip_from'];
 const WEB_HOSTS = ['theblackout.app', 'chat.theblackout.app'];
 /* Directives that set a variable, and which argument names it. */
 const DEFINES = {
@@ -411,6 +426,87 @@ export function checkStack({ files, site, securityHeaders, hsts, others = [], cl
     checkIncludes(files.securityHeaders, secTree, []);
     checkIncludes(files.hsts, hstsTree, []);
     for (const o of otherTrees) checkIncludes(o.file, o.tree, o.includes ?? []);
+
+    // --- files limited to named directives (trusted-proxies.d/) -------------
+    for (const o of otherTrees) {
+        if (!o.only) continue;
+        for (const node of o.tree) {
+            if (!o.only.includes(node.name) || node.block || node.args.length !== 1) {
+                fail(
+                    o.file,
+                    node.line,
+                    `${node.name}: this file may hold only ${o.only
+                        .map((d) => `\`${d} <address or CIDR>;\``)
+                        .join(', ')} lines`
+                );
+            }
+        }
+    }
+
+    // --- the client address upstreams are sent ------------------------------
+    // Synapse reads the FIRST X-Forwarded-For entry and the API reads from the
+    // right, so the proxy sends exactly one address, the one nginx itself
+    // worked out: `$remote_addr`, never `$proxy_add_x_forwarded_for`, which
+    // passes on whatever the client sent. And the repository names no trusted
+    // front proxy: that is each host's own file in trusted-proxies.d/.
+    const allTrees = [
+        { file: files.site, tree: siteTree },
+        ...otherTrees.map((o) => ({ file: o.file, tree: o.tree, only: o.only })),
+    ];
+    for (const { file, tree, only } of allTrees) {
+        for (const { node } of walk(tree)) {
+            const header = node.args[0]?.toLowerCase();
+            if (
+                node.name === 'proxy_set_header' &&
+                (header === 'x-forwarded-for' || header === 'x-real-ip') &&
+                node.args[1] !== '$remote_addr'
+            ) {
+                fail(
+                    file,
+                    node.line,
+                    `proxy_set_header ${node.args.join(
+                        ' '
+                    )}: upstreams must be sent $remote_addr, ` +
+                        'the one address nginx worked out; anything else passes on what the client sent'
+                );
+            }
+            if (node.name === 'set_real_ip_from' && !only) {
+                fail(
+                    file,
+                    node.line,
+                    'set_real_ip_from: trusted front proxies are named per host, in trusted-proxies.d/'
+                );
+            }
+            if (node.name === 'real_ip_header' && node.args[0] !== 'X-Forwarded-For') {
+                fail(
+                    file,
+                    node.line,
+                    `real_ip_header ${node.args.join(
+                        ' '
+                    )}: must be X-Forwarded-For, read from the right (real_ip_recursive on)`
+                );
+            }
+            if (node.name === 'real_ip_recursive' && node.args[0] !== 'on') {
+                fail(
+                    file,
+                    node.line,
+                    'real_ip_recursive must be on: off takes the last entry even when it is one of our own proxies'
+                );
+            }
+        }
+    }
+    const main = otherTrees.find((o) => (o.includes ?? []).includes(TRUSTED_PROXIES_INCLUDE));
+    if (main) {
+        const has = (name) => [...walk(main.tree)].some(({ node }) => node.name === name);
+        for (const name of ['real_ip_header', 'real_ip_recursive']) {
+            if (!has(name))
+                fail(main.file, 0, `${name} is missing: see "Whose address is the client's"`);
+        }
+        const included = [...walk(main.tree)].some(
+            ({ node }) => node.name === 'include' && node.args[0] === TRUSTED_PROXIES_INCLUDE
+        );
+        if (!included) fail(main.file, 0, `include ${TRUSTED_PROXIES_INCLUDE} is missing`);
+    }
 
     // --- security-headers.conf: what "today's headers" are ------------------
     const sec = addHeaders(secTree);
@@ -831,6 +927,17 @@ export function checkPinnedKeys({ upstreamKey = UPSTREAM_KEY, completeKey = COMP
     return failures;
 }
 
+/** The *.conf files the repository ships in a proxy's trusted-proxies.d/, sorted. */
+function trustedProxyFiles(repoRoot, stack) {
+    if (!stack.trustedProxies) return [];
+    const dir = path.join(repoRoot, stack.trustedProxies);
+    if (!existsSync(dir)) return [];
+    return readdirSync(dir)
+        .filter((name) => name.endsWith('.conf'))
+        .sort()
+        .map((name) => `${stack.trustedProxies}/${name}`);
+}
+
 export function loadStack(repoRoot, stack) {
     const read = (rel) => readFileSync(path.join(repoRoot, rel), 'utf8');
     const files = {
@@ -848,6 +955,11 @@ export function loadStack(repoRoot, stack) {
         others: [
             { file: stack.main, includes: MAIN_INCLUDES },
             { file: `${stack.snippets}/proxy-common.conf`, includes: [] },
+            ...trustedProxyFiles(repoRoot, stack).map((file) => ({
+                file,
+                includes: [],
+                only: TRUSTED_PROXIES_DIRECTIVES,
+            })),
         ].map((o) => ({ ...o, text: read(o.file) })),
     };
 }
@@ -880,7 +992,7 @@ function runCli() {
         `check-embed-proxy-framing: OK (${STACKS.map((s) => s.name).join(
             ', '
         )}: panel locations, pinned maps, no other use of the panel's variables, known includes ` +
-            'only, and headers match security-headers.conf)'
+            'only, headers match security-headers.conf, and upstreams are sent one client address)'
     );
 }
 

@@ -6,8 +6,14 @@ Requires=blackout-stack.service
 [Service]
 Type=oneshot
 User=root
+# The backup holds the server's secrets and every account's data.
+UMask=0077
 WorkingDirectory=/opt/blackout
+# POSTGRES_USER comes from here. Add BACKUP_AGE_RECIPIENT=age1... to it (a
+# public key) to have every file of the backup encrypted.
 EnvironmentFile=/opt/blackout/.env
+# The directory the stack runs from. If deploy.sh uses another one on this
+# host (its INFRA_DIR), this must name the same directory.
 Environment=STACK_DIR=/opt/blackout
 Environment=BACKUP_ROOT=/var/backups/blackout
 ExecStart=/opt/blackout/backup/backup.sh

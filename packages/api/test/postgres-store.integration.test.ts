@@ -54,8 +54,9 @@ test('every descriptor maps to a real table with columns', async () => {
     // then by invitation_admissions (the use an account-number sign-up spent)
     // and release_identities (the public keys people publish for releases),
     // then by coalition_caches (public geocaches, their finds, reports and
-    // exclusion zones, and the consent records that gate them).
-    assert.equal(TABLE_DESCRIPTORS.length, 161);
+    // exclusion zones, and the consent records that gate them), then by
+    // deleted_accounts (what lets the API refuse a deleted account's tokens).
+    assert.equal(TABLE_DESCRIPTORS.length, 162);
     await pg.query('SELECT 1');
 });
 

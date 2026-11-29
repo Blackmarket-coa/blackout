@@ -418,8 +418,8 @@ origins and recreate the container. The variable is read when the container
 is created, so `docker restart` and `docker compose restart` keep the old
 value. In the single-server stack the variable goes on the `frontend`
 service, for example in the `environment:` of the host's
-`docker-compose.override.yml`, followed by `docker compose up -d frontend` (or
-`docker compose up -d --force-recreate frontend`, as `deploy.sh` does). Then
+`docker-compose.override.yml`, followed by `docker compose up -d --no-deps
+frontend` (Compose recreates a container whose environment changed). Then
 check `curl -sI https://<host>/embed` (expect `frame-ancestors <your list>` and
 no `X-Frame-Options`) and `curl -sI https://<host>/` (expect `DENY` and
 `frame-ancestors 'none'`). Behind `infra/nginx` or the single-server proxy,

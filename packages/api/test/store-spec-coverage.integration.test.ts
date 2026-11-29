@@ -313,6 +313,11 @@ const U6_CALLS: Record<string, (db: any) => () => void> = (() => {
             'deleteExpiredEmailVerificationTokens'
         ),
         pruneExpiredRevokedSessions: prune('revokedSessions', 'pruneExpiredRevokedSessions', 'jti'),
+        pruneExpiredDeletedAccounts: prune(
+            'deletedAccounts',
+            'pruneExpiredDeletedAccounts',
+            'userId'
+        ),
         prunePendingOAuthLinks: prune('pendingOAuthLinks', 'prunePendingOAuthLinks', 'stateHash'),
         prunePendingOidcLogins: prune('pendingOidcLogins', 'prunePendingOidcLogins', 'stateHash'),
         markEmailVerificationTokenSent: consume(
