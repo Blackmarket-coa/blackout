@@ -107,7 +107,8 @@ files do not define) and `docker compose down` on stop.
     `BACKUP_AGE_RECIPIENT` is set, and says so at the end of every run when
     it is not; writes under `.incomplete` until finished; records which
     images were running; refuses a shallow `BACKUP_ROOT`, a directory that is
-    not the stack, a full disk; and prunes only directories it (or its
+    not the stack, a full disk, and a volume name that does not exist (mounting
+    one would create it, empty); and prunes only directories it (or its
     predecessor) made.
 -   **`backup/restore-check.sh` restores a backup somewhere else:** a
     PostgreSQL container of its own with no network, removed at the end. It
@@ -176,7 +177,7 @@ files do not define) and `docker compose down` on stop.
     dump that cannot be read back; retention; each refusal; encryption with
     age (nothing readable without the private key, no plain copy left);
     restore-check's own container, its failures and its clean-up. Mutation
-    passes of 29 (backup) and 11 (restore-check), run as an unprivileged
+    passes of 30 (backup) and 12 (restore-check), run as an unprivileged
     user: each fails a test.
 -   **With real servers** (PostgreSQL 16.15; one to back up, a second to
     restore into): the four databases dumped; restored elsewhere;

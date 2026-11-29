@@ -99,8 +99,13 @@ case "${1:-}" in
         fake_pg "$@"
         ;;
     rm)
-        # docker rm -f NAME
-        rm -f "$state/containers/$3"
+        # docker rm -f -v NAME
+        rm -f "$state/containers/${*: -1}"
+        ;;
+    volume)
+        # docker volume inspect NAME
+        [ "${2:-}" = "inspect" ] || { echo "stub: docker volume $2 is not something these scripts may run" >&2 && exit 2; }
+        [ -d "$state/volumes/${3:?}" ] || { echo "Error response from daemon: get $3: no such volume" >&2 && exit 1; }
         ;;
     build)
         shift

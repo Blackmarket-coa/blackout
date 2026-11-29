@@ -69,8 +69,9 @@ echo "==> starting a throwaway PostgreSQL ($NAME, no network)"
 # `docker exec` on this host.
 docker run -d --rm --network none --name "$NAME" \
     -e POSTGRES_HOST_AUTH_METHOD=trust "$IMAGE" >/dev/null
-# Remove the one container this run started, and nothing else.
-trap 'docker rm -f "$NAME" >/dev/null 2>&1 || true' EXIT
+# Remove the one container this run started, with the data volume the image
+# gave it, and nothing else.
+trap 'docker rm -f -v "$NAME" >/dev/null 2>&1 || true' EXIT
 
 pg() { # command...
     docker exec -i "$NAME" "$@"

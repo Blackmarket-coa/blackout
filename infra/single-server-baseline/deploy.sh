@@ -348,7 +348,7 @@ plan() {
             local checked=0
             candidate_env_check || checked=$?
             if [ "$checked" -eq 1 ]; then
-                echo "  environment: not checked (this commit has no env:check, or it could not run)"
+                echo "  environment: not checked (the image that answered has no env:check, or it could not run)"
             elif [ "$checked" -eq 2 ]; then
                 echo "  environment: not checked. The stack's files name the API image outright, so"
                 echo "               the check ran in the image that is running, not the candidate."

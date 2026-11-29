@@ -590,7 +590,10 @@ test("plan asks the candidate image whether the stack's settings would let it st
     // A commit from before the command existed: said, and not a reason to refuse.
     let result = plan();
     assert.equal(result.status, 0, result.text);
-    assert.match(result.text, /environment: not checked \(this commit has no env:check/);
+    assert.match(
+        result.text,
+        /environment: not checked \(the image that answered has no env:check/
+    );
 
     // The candidate answers, and has nothing against the settings.
     report(w.second);

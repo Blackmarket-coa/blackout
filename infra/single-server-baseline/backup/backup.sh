@@ -62,6 +62,13 @@ if [ -n "$AGE_RECIPIENT" ]; then
     esac
 fi
 
+# Each volume must exist: `docker run -v <name>:...` on a name that does not
+# exist creates an empty volume of that name and archives nothing.
+for volume in $BACKUP_VOLUMES; do
+    docker volume inspect "$volume" >/dev/null 2>&1 ||
+        die "there is no volume named '$volume' (BACKUP_VOLUMES). Nothing was written."
+done
+
 mkdir -p "$BACKUP_ROOT"
 chmod 700 "$BACKUP_ROOT"
 free_mb="$(df -Pm "$BACKUP_ROOT" | awk 'NR==2 {print $4}')"

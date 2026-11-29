@@ -268,12 +268,22 @@ test('it refuses a backup root that could be anywhere, a directory that is not t
         [{ MIN_FREE_MB: '-1' }, /whole numbers/],
         [{ MIN_FREE_MB: '999999999999' }, /Nothing was written and nothing was deleted/],
         [{ BACKUP_VOLUMES: `${w.root}/a-host-path` }, /not one this script will mount/],
+        // A name that is not a volume: mounting it would create an empty one.
+        [
+            { BACKUP_VOLUMES: 'blackout-synapse-data blackout-synapse-medai' },
+            /no volume named 'blackout-synapse-medai'/,
+        ],
     ]) {
         const result = w.backup(extra);
         assert.notEqual(result.status, 0, JSON.stringify(extra));
         assert.match(result.text, message, JSON.stringify(extra));
     }
     assert.equal(fs.existsSync(shallow), false, 'nothing was created at the refused root');
+    assert.equal(
+        w.calls().some((c) => c.startsWith('run ')),
+        false,
+        'no container was started, so no volume was created by mounting one'
+    );
     assert.ok(fs.existsSync(earlier));
     assert.deepEqual(w.finished(), ['20261001T000000Z']);
 
@@ -372,9 +382,9 @@ test('restore-check restores into a container of its own, with no network, and r
     const name = /--name (\S+)/.exec(start)[1];
     // Every other call is inside that one container, and it is removed at the end.
     for (const call of calls.filter((c) => c !== start)) {
-        assert.match(call, new RegExp(`^(exec -i ${name} |rm -f ${name}$)`), call);
+        assert.match(call, new RegExp(`^(exec -i ${name} |rm -f -v ${name}$)`), call);
     }
-    assert.equal(calls.at(-1), `rm -f ${name}`);
+    assert.equal(calls.at(-1), `rm -f -v ${name}`);
     assert.equal(fs.existsSync(path.join(w.state, 'containers', name)), false);
     // The stack was not touched, and neither was the backup.
     assert.equal(
@@ -415,7 +425,7 @@ test('restore-check fails on a changed file, on a dump that does not restore, an
     assert.doesNotMatch(result.text, /RESTORE CHECK PASSED/);
     // The other databases were still tried, and the container is gone.
     assert.match(result.text, /restoring synapse/);
-    assert.match(w.calls().at(-1), /^rm -f blackout-restore-check-\d+$/);
+    assert.match(w.calls().at(-1), /^rm -f -v blackout-restore-check-\d+$/);
 
     fs.writeFileSync(dump, original);
 
