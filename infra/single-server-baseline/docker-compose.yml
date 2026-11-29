@@ -101,9 +101,9 @@ services:
 
     api:
         # Hono @blackout/api, built locally by deploy.sh
-        # (Dockerfile.blackout-api-hono). The `stable`/`stable-pg` tags deploy.sh
-        # also builds are the legacy Python service and are not run by this
-        # stack. See RUNBOOK §1 "Images".
+        # (Dockerfile.blackout-api-hono). The `stable`/`stable-pg` tags
+        # (`deploy.sh build --services legacy-api`) are the legacy Python
+        # service and are not run by this stack. See RUNBOOK §1 "Images".
         image: blackout-api:${API_TAG:-hono}
         container_name: blackout-api
         restart: unless-stopped

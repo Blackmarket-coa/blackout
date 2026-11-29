@@ -1,10 +1,11 @@
 # Production host override: what /opt/blackout-infra/docker-compose.override.yml
-# must contain (RUNBOOK §1 "Images"). deploy.sh runs `docker compose up` in that
+# must contain (RUNBOOK §1 "Images"). deploy.sh runs `docker compose` in that
 # directory, so Compose layers this file over docker-compose.yml automatically.
 #
-# It pins the three images deploy.sh builds locally — blackout-frontend:stable,
+# It pins the three image names the stack runs — blackout-frontend:stable,
 # blackout-api:hono, and the Synapse fork blackout-synapse:stable — plus their
-# healthchecks. The current docker-compose.yml already defaults to the same
+# healthchecks. deploy.sh builds each image under a tag of its commit, and
+# `deploy.sh promote` points these names at a build (RUNBOOK §7). The current docker-compose.yml already defaults to the same
 # images; the pins are kept so this file also reproduces production when layered
 # over an older base copy (ghcr.io/blackout/* / stock Synapse).
 #

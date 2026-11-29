@@ -21,8 +21,8 @@ starts or reloads. Fetching the fonts as a setup step would leave a deployment
 that has not run it with a tile server that does not start. Checked in, they
 are there from the first `docker compose up`. The stack runs from a copy of
 this folder, so the copy needs them too: `martin/check-fonts.sh <dir>` checks
-that the fonts are there and mounted, and `deploy.sh` runs it before
-recreating Martin.
+that the fonts are there and mounted. Run it before recreating Martin;
+`deploy.sh` switches the application images only and leaves Martin alone.
 
 ## Where they come from
 

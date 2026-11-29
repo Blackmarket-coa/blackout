@@ -73,6 +73,10 @@ query parameter), so there is no cookie session to forge across sites.
         skipping trusted addresses.
     -   Without it: the entry `TRUSTED_PROXY_HOPS` from the right, as before,
         and with no header the TCP peer rather than `X-Real-IP`.
+    -   An entry of the list that is not an address or a range stops a
+        production boot (`config/env.ts`); as first written it was dropped
+        without a word, and with none left the API counted hops again.
+        Production without the list logs a warning naming the hop it uses.
 -   **The guard pins it.** `tools/ci/check-embed-proxy-framing.mjs` now fails
     if any upstream is sent anything but `$remote_addr`, if the repository
     names a trusted proxy, if `real_ip_recursive` is off, or if a file shipped

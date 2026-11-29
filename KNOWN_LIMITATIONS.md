@@ -1742,9 +1742,12 @@ showed no run of either on 2026-11-16. `docker.yml` builds images on a push to
 `main` or a `v*` tag, and `release.yml` on a `v*` tag; no tag exists. So
 merging to `develop` deploys nothing and publishes no image. Production is
 updated by running `deploy.sh` on the host
-(`infra/single-server-baseline/RUNBOOK.md`), which builds there from
-`origin/develop`. What is live is whatever that script last built, and nothing
-in this repository records which commit that was.
+(`infra/single-server-baseline/RUNBOOK.md`). Until 2026-11-29 that script
+reset the checkout to `origin/develop` and built whatever was there, and
+nothing recorded which commit was live. It now builds from the commit id it
+is given, labels each image with it, and writes each switch to
+`deploy-history.log` in the stack's directory; an image built before that
+carries no record of its commit.
 
 ### Release signoff
 
