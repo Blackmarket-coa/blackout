@@ -25,9 +25,16 @@ const sh = (cwd, command) => {
     return result.stdout.trim();
 };
 
+// Every throwaway directory a test made, removed when the file is done.
+const roots = [];
+process.on('exit', () => {
+    for (const root of roots) fs.rmSync(root, { recursive: true, force: true });
+});
+
 /** A repository shaped like this one where the script looks, a stack directory, and stubs on PATH. */
 const world = ({ frozenClock = false } = {}) => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'baseline-deploy-'));
+    roots.push(root);
     const repo = path.join(root, 'repo');
     const infra = path.join(root, 'infra');
     const state = path.join(root, 'state');

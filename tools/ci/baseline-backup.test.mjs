@@ -28,8 +28,15 @@ const STAMP = /^\d{8}T\d{6}Z$/;
 const DAY = 24 * 3600 * 1000;
 const NEVER = /\b(down|stop|restart|kill|prune|pull|up|rmi|volume rm|system)\b/;
 
+// Every throwaway directory a test made, removed when the file is done.
+const roots = [];
+process.on('exit', () => {
+    for (const root of roots) fs.rmSync(root, { recursive: true, force: true });
+});
+
 const world = () => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'baseline-backup-'));
+    roots.push(root);
     const stack = path.join(root, 'stack');
     const backups = path.join(root, 'var', 'backups');
     const state = path.join(root, 'state');
