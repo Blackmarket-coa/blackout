@@ -360,6 +360,18 @@ what it was about to apply. Take a backup first.
 Synapse upgrades its own schema when it starts and cannot go back by
 switching images: back up before promoting `synapse`.
 
+### Settings
+
+A production API exits at boot when its settings are not usable (no
+`MAIL_PROVIDER`, an entry of `TRUSTED_PROXY_CIDRS` that is not an address,
+and the rest of `config/env.ts`). `plan` starts a one-off container of the
+candidate image, beside the running API, to run that validation
+(`env:check`) against the stack's current settings, and `promote` refuses a
+build they would stop. It can do so where the stack's files name the image
+as `blackout-api:${API_TAG:-hono}`, as `docker-compose.yml` and the example
+override do; where a file names it outright, `plan` says the check was not
+made. `env:check` prints names and validation messages, never a value.
+
 ### A) Going back to the previous image
 
 ```bash

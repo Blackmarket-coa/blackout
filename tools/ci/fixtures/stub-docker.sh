@@ -152,6 +152,14 @@ case "${1:-}" in
                 health="$(cat "$state/health-after-up" 2>/dev/null || echo healthy)"
                 echo "$ref $id $health" >"$state/containers/$service"
                 ;;
+            run)
+                # docker compose run --rm --no-deps -T api pnpm ... env:check:
+                # the report a test wrote, as the candidate image would print it.
+                echo "API_TAG=${API_TAG:-}" >>"$state/env-check.calls"
+                [ -f "$state/env-check.txt" ] || { echo "ERR_PNPM_NO_SCRIPT Missing script: env:check" >&2 && exit 1; }
+                cat "$state/env-check.txt"
+                exit "$(cat "$state/env-check.exit" 2>/dev/null || echo 0)"
+                ;;
             exec)
                 # docker compose exec -T SERVICE COMMAND...
                 service="$3"

@@ -165,8 +165,10 @@ const world = ({ frozenClock = false } = {}) => {
 /** Calls that would change something that runs, or the host's images. */
 const changing = (calls) =>
     calls.filter((c) => /^(tag|build|compose (up|exec -T reverse-proxy))/.test(c));
+// As a command word, not as a flag: `docker compose run --rm` removes only the
+// one-off container it started.
 const NEVER =
-    /\b(pull|down|prune|rm|rmi|kill|restart|stop|--force-recreate|--remove-orphans|volume|system)\b/;
+    /(?<![-\w])(pull|down|prune|rm|rmi|kill|restart|stop|volume|system)\b|--force-recreate|--remove-orphans/;
 
 test('it refuses anything that is not a commit id, and says it will not fetch', () => {
     const w = world();
@@ -560,6 +562,94 @@ test('switches in the same second keep their images under different names', () =
     assert.equal(result.status, 0, result.text);
     assert.match(result.text, /already runs/);
     assert.equal(w.container('frontend').id, 'sha256:old-frontend');
+});
+
+test("plan asks the candidate image whether the stack's settings would let it start, and promote refuses if not", () => {
+    const w = world();
+    const short = w.short(w.second);
+    w.runContainer('api', 'blackout-api:hono', 'sha256:old-api');
+    w.applied(['001_one', '007_seven', '008_eight']);
+    w.addImage(`blackout-api:hono-${short}`, 'sha256:new-api');
+    const report = (build, fatal = []) =>
+        fs.writeFileSync(
+            path.join(w.state, 'env-check.txt'),
+            [`Build: ${build}`, 'The API source reads 236 environment names.', '']
+                .concat(`Boot validation: ${fatal.length} fatal, 0 warning(s).`)
+                .concat(fatal.map((line) => `  FATAL  ${line}`))
+                .join('\n') + '\n'
+        );
+    const plan = (...extra) => w.run('plan', '--commit', w.second, '--services', 'api', ...extra);
+
+    // A commit from before the command existed: said, and not a reason to refuse.
+    let result = plan();
+    assert.equal(result.status, 0, result.text);
+    assert.match(result.text, /environment: not checked \(this commit has no env:check/);
+
+    // The candidate answers, and has nothing against the settings.
+    report(w.second);
+    result = plan();
+    assert.equal(result.status, 0, result.text);
+    assert.match(result.text, /environment: boot validation passes in the candidate/);
+    // It was asked in a one-off container of the candidate, beside the running API.
+    assert.ok(
+        w
+            .dockerCalls()
+            .includes(
+                'compose run --rm --no-deps -T api pnpm --silent --filter @blackout/api env:check'
+            )
+    );
+    const asked = fs.readFileSync(path.join(w.state, 'env-check.calls'), 'utf8').trim().split('\n');
+    assert.equal(asked.at(-1), `API_TAG=hono-${short}`);
+    assert.deepEqual(changing(w.dockerCalls()), []);
+
+    // The settings would stop it at boot: refused, whatever else is allowed.
+    report(w.second, [
+        'MAIL_PROVIDER must be set in production (resend, smtp).',
+        'TRUSTED_PROXY_CIDRS: 1 entry is not an address',
+    ]);
+    fs.writeFileSync(path.join(w.state, 'env-check.exit'), '1');
+    for (const extra of [[], ['--allow-migrations']]) {
+        result = plan(...extra);
+        assert.equal(result.status, 3, result.text);
+        assert.match(
+            result.text,
+            /BLOCKED: with the stack's current settings this build refuses to start:/
+        );
+        assert.match(result.text, /^ +MAIL_PROVIDER must be set in production/m);
+        assert.match(result.text, /^ +TRUSTED_PROXY_CIDRS: 1 entry/m);
+    }
+    w.clearCalls();
+    result = w.run(
+        'promote',
+        '--commit',
+        w.second,
+        '--services',
+        'api',
+        '--allow-migrations',
+        '--yes'
+    );
+    assert.notEqual(result.status, 0);
+    assert.match(result.text, /Nothing was changed/);
+    assert.deepEqual(changing(w.dockerCalls()), []);
+    assert.equal(w.container('api').id, 'sha256:old-api');
+
+    // The stack's files pin the image: the answer came from the running build,
+    // so it says nothing about the candidate. Said, and not a reason to refuse.
+    report(w.first, ['something only the old build minds']);
+    result = plan();
+    assert.equal(result.status, 0, result.text);
+    assert.match(
+        result.text,
+        /environment: not checked\. The stack's files name the API image outright/
+    );
+    assert.doesNotMatch(result.text, /something only the old build minds/);
+
+    // Only the API is asked.
+    w.runContainer('frontend', 'blackout-frontend:stable', 'sha256:old-frontend');
+    w.addImage(`blackout-frontend:${short}`, 'sha256:new-frontend');
+    fs.rmSync(path.join(w.state, 'env-check.calls'));
+    assert.equal(w.run('plan', '--commit', w.second, '--services', 'frontend').status, 0);
+    assert.equal(fs.existsSync(path.join(w.state, 'env-check.calls')), false);
 });
 
 test('the script itself contains none of the commands that used to change the checkout or the whole stack', () => {

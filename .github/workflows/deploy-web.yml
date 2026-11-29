@@ -1,8 +1,11 @@
 name: Deploy Web
 
+# Started by a person. It used to run on every push to `main`: creating that
+# branch (this repository's default is `develop`, and there is no `main`)
+# would have deployed the web client to the configured provider with nobody
+# having decided to. docs/security/release-controls-2026-11-29.md
 on:
-    push:
-        branches: [main]
+    workflow_dispatch:
 
 concurrency:
     group: deploy-web-main

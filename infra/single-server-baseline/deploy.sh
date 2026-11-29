@@ -23,6 +23,9 @@
 #   - It applies no database migration on its own account, and refuses to
 #     promote an API image that would apply one at boot unless told
 #     --allow-migrations. It never reverts one.
+#   - It refuses to promote an API image that the stack's current settings
+#     would stop at boot (the image's own `env:check`, run in a one-off
+#     container, where the stack's files let the image be chosen by API_TAG).
 #   - It does not roll back by itself. A service that does not come up healthy
 #     is left as it is, with the command that points it back.
 #   - It keeps the image a service was running, under a name of its own, and
@@ -252,6 +255,27 @@ migration_delta() {
     AHEAD="$(comm -13 <(echo "$candidate") <(echo "$APPLIED") | sed '/^$/d')"
 }
 
+# What boot validation says about the stack's configuration, asked of the
+# candidate image itself: a one-off container of the API service, started
+# from the candidate, running `env:check` in place of the API. It listens on
+# nothing, connects to nothing, and prints no value of any setting.
+# Sets ENV_FATAL (the FATAL lines) and returns: 0 checked, 1 the candidate
+# has no such command or it could not run, 2 the stack's files pin the API
+# image so another build answered.
+ENV_FATAL=""
+candidate_env_check() {
+    local out
+    ENV_FATAL=""
+    out="$(
+        cd "$INFRA_DIR" || exit 0
+        API_TAG="hono-$SHORT" docker compose run --rm --no-deps -T api \
+            pnpm --silent --filter @blackout/api env:check 2>/dev/null || true
+    )"
+    grep -q '^Build: ' <<<"$out" || return 1
+    grep -q "^Build: $SHA\$" <<<"$out" || return 2
+    ENV_FATAL="$(sed -n 's/^  FATAL  //p' <<<"$out")"
+}
+
 # ---------------------------------------------------------------------------
 # plan
 # ---------------------------------------------------------------------------
@@ -319,6 +343,22 @@ plan() {
                 fi
             else
                 echo "  migrations: none pending"
+            fi
+
+            local checked=0
+            candidate_env_check || checked=$?
+            if [ "$checked" -eq 1 ]; then
+                echo "  environment: not checked (this commit has no env:check, or it could not run)"
+            elif [ "$checked" -eq 2 ]; then
+                echo "  environment: not checked. The stack's files name the API image outright, so"
+                echo "               the check ran in the image that is running, not the candidate."
+                echo "               With image: blackout-api:\${API_TAG:-hono} it can."
+            elif [ -n "$ENV_FATAL" ]; then
+                echo "  BLOCKED: with the stack's current settings this build refuses to start:"
+                indent "$ENV_FATAL"
+                blocked=1
+            else
+                echo "  environment: boot validation passes in the candidate"
             fi
         fi
     done

@@ -1735,11 +1735,15 @@ sections 5 and 7).
 
 ### Deploy workflows that have never run (2026-11-16)
 
-`deploy-web.yml` and `deploy-compose-prod.yml` start on a push to `main` (the
-second can also be started by hand). This repository's default branch is
-`develop` and there is no `main`, so neither has ever run: the Actions history
-showed no run of either on 2026-11-16. `docker.yml` builds images on a push to
-`main` or a `v*` tag, and `release.yml` on a `v*` tag; no tag exists. So
+`deploy-web.yml` and `deploy-compose-prod.yml` started on a push to `main`
+until 2026-11-29; both are now started by hand only, and `release.yml` asks
+the production webhook to deploy at tag time only when the repository
+variable `RELEASE_TAG_DEPLOYS_PRODUCTION` is `true`
+(`docs/security/release-controls-2026-11-29.md`). This repository's default
+branch is `develop` and there is no `main`, so neither had ever run: the
+Actions history showed no run of either on 2026-11-16. `docker.yml` builds
+images on a push to `main` or a `v*` tag, and `release.yml` on a `v*` tag; no
+tag exists. So
 merging to `develop` deploys nothing and publishes no image. Production is
 updated by running `deploy.sh` on the host
 (`infra/single-server-baseline/RUNBOOK.md`). Until 2026-11-29 that script

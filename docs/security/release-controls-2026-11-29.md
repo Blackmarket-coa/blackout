@@ -115,6 +115,20 @@ files do not define) and `docker compose down` on stop.
     It does not touch the stack.
 -   **The stack unit** starts what is defined with the images on the host,
     and stops without removing. **The backup unit** sets `UMask=0077`.
+-   **The settings are checked before the switch.** `env:check`
+    (`packages/api/src/scripts/envInventory.ts`) reads the API's own source
+    for the environment names it uses (236), and reports what boot validation
+    would refuse and the names set that nothing reads. It prints names and
+    validation messages, never a value. `deploy.sh plan` runs it in a one-off
+    container of the candidate image with the stack's current settings, and
+    `promote` refuses a build they would stop at boot.
+-   **Three workflows no longer deploy on their own.** Pushing a `v*` tag
+    asked a production webhook to deploy (`release.yml`): now only when the
+    repository variable `RELEASE_TAG_DEPLOYS_PRODUCTION` is `true`, and the
+    release notice says which happened. A push to `main` ran the full
+    production rollout (`deploy-compose-prod.yml`) and deployed the web
+    client (`deploy-web.yml`): both are now started by a person. None of the
+    three had ever run; there is no `main` branch and no tag.
 -   **Boot validation** refuses a production start with an unreadable
     trusted-proxy entry or without a usable `MAIL_PROVIDER`, before anything
     listens, and warns when the list is unset or the provider is `console`.
@@ -146,14 +160,14 @@ files do not define) and `docker compose down` on stop.
 
 ## Checked
 
--   `tools/ci/baseline-deploy.test.mjs` (10), against a throwaway git
+-   `tools/ci/baseline-deploy.test.mjs` (11), against a throwaway git
     repository whose checkout is on another commit and has uncommitted and
     untracked files: the checkout is byte-for-byte as it was after a build;
     git is only read (`rev-parse`, `archive`, `ls-tree`); the build context is
     the commit's files, outside the checkout; each refusal; the dry runs; one
     service recreated alone; the kept image; no automatic rollback; the
     migration rules both ways; two switches in the same second. All eight
-    that existed then fail against the previous script. A mutation pass of 37
+    that existed then fail against the previous script. A mutation pass of 42
     mutants: each fails a test. It found one real fault on the way: two
     switches in the same second reused one name for the kept image, and the
     second overwrote the first.
@@ -176,6 +190,11 @@ files do not define) and `docker compose down` on stop.
 -   All 107 migrations apply to an empty PostgreSQL 16 database. Reverting
     the last one and applying it again works through pnpm, with and without
     `--` before `--target`.
+-   `packages/api/test/env-inventory.test.ts` (5): the scan on a fixture and
+    on the real source; and the command run in an environment full of
+    marked secrets, one of them under a mistyped name: the name is reported,
+    no marked value appears anywhere in its output.
+-   The three workflows parse, and their triggers are what is written above.
 -   `shellcheck` on the three scripts and the stand-in.
 
 ## Not checked
@@ -185,6 +204,10 @@ files do not define) and `docker compose down` on stop.
     stand-in, not one that was executed. The first run on a host should be
     `build` and `plan`, which change nothing.
 -   The systemd units: not loaded anywhere.
+-   The workflows: not run. GitHub evaluates `vars.` conditions; nothing
+    here does.
+-   The one-off container `plan` starts for the environment check: that
+    command line was checked against the stand-in like the others.
 -   The volume archives beyond listing them; restoring Synapse's volumes;
     a restore into the running stack.
 -   Whether a Compose pull fails on the local-only image names, as expected.
@@ -193,9 +216,9 @@ files do not define) and `docker compose down` on stop.
 ## Still open
 
 -   **Off-host copies** of backups, and their encryption by default.
--   **The other deploy paths**: `release.yml` asks a webhook to deploy when a
-    `v*` tag is pushed, and `deploy-web.yml` and `deploy-compose-prod.yml`
-    deploy on a push to `main`. See the next record entry when they change.
+-   **Which deploy path is the one.** The three workflows describe other ways
+    of deploying than the host's local builds. They no longer start by
+    themselves; whether to keep, retarget or remove them is undecided.
 -   `deploy/docker/production/scripts/backup.sh` (another stack) has the same
     one-database dump and default permissions.
 -   The `blackout_api` database and its role are still created by hand on a

@@ -20,11 +20,10 @@ on:
                     - canary
                     - promote
                     - full
-    push:
-        branches: [main]
-        paths:
-            - 'deploy/docker/production/**'
-            - '.github/workflows/deploy-compose-prod.yml'
+    # No `push` trigger. A push to `main` touching deploy/docker/production
+    # used to run the full rollout below (sync with --delete, pull, up, no
+    # canary) against the production host. A deploy is started by a person,
+    # with a mode. docs/security/release-controls-2026-11-29.md
 
 jobs:
     canary:
@@ -156,7 +155,7 @@ jobs:
                   GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
     full-rollout:
-        if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && github.event.inputs.mode == 'full')
+        if: github.event_name == 'workflow_dispatch' && github.event.inputs.mode == 'full'
         runs-on: ubuntu-latest
         environment: production
         steps:
