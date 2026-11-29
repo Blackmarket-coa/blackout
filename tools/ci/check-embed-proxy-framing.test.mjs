@@ -695,6 +695,99 @@ for (const stack of STACKS) {
         );
     });
 
+    // --- whose address upstreams are told the client is ---------------------
+    const mainAt = base.others.findIndex((o) => o.file === stack.main);
+    const commonAt = base.others.findIndex((o) => o.file.endsWith('/proxy-common.conf'));
+    const trustedAt = base.others.findIndex((o) => o.only);
+    const withOther = (index, fn) => ({
+        ...base,
+        others: base.others.map((o, i) => (i === index ? { ...o, text: fn(o.text) } : o)),
+    });
+
+    test(`${stack.name}: fails when an upstream is sent the client's own X-Forwarded-For`, () => {
+        const SENT = 'proxy_set_header X-Forwarded-For $remote_addr;';
+        const APPENDED = 'proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;';
+        expectFailure(
+            withOther(commonAt, (t) => replaceOnce(t, SENT, APPENDED)),
+            /upstreams must be sent \$remote_addr/
+        );
+        expectFailure(
+            site((t) => replaceOnce(t, SENT, APPENDED)),
+            /upstreams must be sent \$remote_addr/
+        );
+        expectFailure(
+            site((t) =>
+                replaceOnce(t, SENT, 'proxy_set_header x-forwarded-for $http_x_forwarded_for;')
+            ),
+            /upstreams must be sent \$remote_addr/
+        );
+        expectFailure(
+            withOther(commonAt, (t) =>
+                replaceOnce(
+                    t,
+                    'proxy_set_header X-Real-IP $remote_addr;',
+                    'proxy_set_header X-Real-IP $http_x_real_ip;'
+                )
+            ),
+            /upstreams must be sent \$remote_addr/
+        );
+    });
+
+    test(`${stack.name}: fails when the repository itself trusts a front proxy, or reads the address another way`, () => {
+        const HEADER = '    real_ip_header X-Forwarded-For;';
+        expectFailure(
+            withOther(mainAt, (t) =>
+                replaceOnce(t, HEADER, `    set_real_ip_from 0.0.0.0/0;\n${HEADER}`)
+            ),
+            /trusted front proxies are named per host/
+        );
+        expectFailure(
+            site((t) => `set_real_ip_from 10.0.0.0/8;\n${t}`),
+            /trusted front proxies are named per host/
+        );
+        expectFailure(
+            withOther(mainAt, (t) => replaceOnce(t, HEADER, '    real_ip_header X-Real-IP;')),
+            /real_ip_header X-Real-IP: must be X-Forwarded-For/
+        );
+        expectFailure(
+            withOther(mainAt, (t) =>
+                replaceOnce(t, '    real_ip_recursive on;', '    real_ip_recursive off;')
+            ),
+            /real_ip_recursive must be on/
+        );
+        expectFailure(
+            withOther(mainAt, (t) => replaceOnce(t, '    real_ip_recursive on;\n', '')),
+            /real_ip_recursive is missing/
+        );
+        expectFailure(
+            withOther(mainAt, (t) =>
+                replaceOnce(t, '    include /etc/nginx/trusted-proxies.d/*.conf;\n', '')
+            ),
+            /include \/etc\/nginx\/trusted-proxies\.d\/\*\.conf is missing/
+        );
+    });
+
+    test(`${stack.name}: trusted-proxies.d may hold set_real_ip_from lines and nothing else`, () => {
+        assert.ok(trustedAt >= 0, 'the repository ships a trusted-proxies.d file');
+        const trusted = (text) => withOther(trustedAt, () => text);
+        // What a host's own file looks like.
+        assert.deepEqual(
+            checkStack(trusted('set_real_ip_from 172.19.0.1;\nset_real_ip_from fd00::/8;\n')),
+            []
+        );
+        // The file the repository ships names nobody.
+        assert.ok(!/^\s*set_real_ip_from/m.test(base.others[trustedAt].text));
+        for (const [text, pattern] of [
+            ['add_header X-Frame-Options "";\n', /add_header: this file may hold only/],
+            ['real_ip_header X-Real-IP;\n', /real_ip_header: this file may hold only/],
+            ['set_real_ip_from 10.0.0.1 extra;\n', /set_real_ip_from: this file may hold only/],
+            ['server { listen 81; }\n', /server: this file may hold only/],
+            ['include /etc/nginx/conf.d/*.conf;\n', /this file may not include anything/],
+        ]) {
+            expectFailure(trusted(text), pattern);
+        }
+    });
+
     test(`${stack.name}: fails when security-headers.conf stops denying framing`, () => {
         expectFailure(
             withField('securityHeaders', (t) => replaceOnce(t, "frame-ancestors 'none'; ", '')),

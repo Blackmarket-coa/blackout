@@ -50,6 +50,7 @@ import {
     requestAccountDeletion,
 } from '../services/accountLifecycle';
 import { getMailer } from '../services/mailer';
+import { clientAddress } from '../middleware/client-address';
 import authOidc from './auth-oidc';
 import { log } from '../telemetry/logger';
 import {
@@ -355,7 +356,7 @@ auth.post('/register', async (c) => {
     const issued = issueEmailVerificationToken({
         userId: user.id,
         email,
-        ip: c.req.header('x-forwarded-for')?.split(',')[0]?.trim(),
+        ip: clientAddress(c),
         userAgent: c.req.header('user-agent'),
     });
     let emailVerificationSent = false;
@@ -545,7 +546,7 @@ auth.post('/email/verify/request', async (c) => {
     const issued = issueEmailVerificationToken({
         userId: userRecord.id,
         email: target,
-        ip: c.req.header('x-forwarded-for')?.split(',')[0]?.trim(),
+        ip: clientAddress(c),
         userAgent: c.req.header('user-agent'),
     });
     switch (issued.kind) {
@@ -1004,7 +1005,7 @@ auth.post('/password/reset/request', async (c) => {
 
     const issued = issuePasswordResetToken({
         email: parsed.email,
-        ip: c.req.header('x-forwarded-for')?.split(',')[0]?.trim(),
+        ip: clientAddress(c),
         userAgent: c.req.header('user-agent'),
     });
     if (issued) {
@@ -1092,7 +1093,7 @@ auth.post('/account/delete/request', async (c) => {
 
     const issued = requestAccountDeletion({
         userId: user.sub,
-        ip: c.req.header('x-forwarded-for')?.split(',')[0]?.trim(),
+        ip: clientAddress(c),
         userAgent: c.req.header('user-agent'),
     });
     if (!issued) return c.json({ code: 'unauthorized', message: 'Unauthorized' }, 401);

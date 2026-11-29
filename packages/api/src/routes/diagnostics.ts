@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { randomUUID } from 'node:crypto';
 import { readJsonBody } from '../middleware/validate';
 import { getAuthUser } from '../middleware/require-user';
+import { clientAddress } from '../middleware/client-address';
 import { redactIssueReport } from '../services/diagnosticsRedaction';
 import { log } from '../telemetry/logger';
 
@@ -44,7 +45,7 @@ diagnostics.post('/issue-report', async (c) => {
     log.info('issue_report_received', {
         reportId,
         userId: user?.sub ?? null,
-        ip: c.req.header('x-forwarded-for')?.split(',')[0]?.trim() ?? null,
+        ip: clientAddress(c),
         ...redacted,
     });
 
