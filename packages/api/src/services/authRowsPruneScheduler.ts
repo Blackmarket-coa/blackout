@@ -35,6 +35,7 @@ export type AuthRowsPruneResult = {
     revokedSessions: number;
     pendingOAuthLinks: number;
     pendingOidcLogins: number;
+    deletedAccounts: number;
 };
 
 /** Run one prune pass at `now`. Returns how many rows each table lost. */
@@ -43,8 +44,15 @@ export const runAuthRowsPrune = (now: Date = new Date()): AuthRowsPruneResult =>
         revokedSessions: db.pruneExpiredRevokedSessions(now),
         pendingOAuthLinks: db.prunePendingOAuthLinks(now),
         pendingOidcLogins: db.prunePendingOidcLogins(now),
+        deletedAccounts: db.pruneExpiredDeletedAccounts(now),
     };
-    if (result.revokedSessions + result.pendingOAuthLinks + result.pendingOidcLogins > 0) {
+    if (
+        result.revokedSessions +
+            result.pendingOAuthLinks +
+            result.pendingOidcLogins +
+            result.deletedAccounts >
+        0
+    ) {
         log.info('auth_rows_pruned', result);
     }
     return result;

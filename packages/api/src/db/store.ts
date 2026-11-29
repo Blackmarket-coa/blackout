@@ -19,6 +19,7 @@ import type {
     CoalitionCacheReportRecord,
     CoalitionExclusionZoneRecord,
     UserConsentRecord,
+    DeletedAccountRecord,
     MemberProfileRecord,
     ProfileWallPostRecord,
     RelayEdgeRecord,
@@ -352,6 +353,7 @@ type PersistedState = {
     coalitionCacheReports?: CoalitionCacheReportRecord[];
     coalitionExclusionZones?: CoalitionExclusionZoneRecord[];
     userConsents?: UserConsentRecord[];
+    deletedAccounts?: DeletedAccountRecord[];
     memberProfiles: MemberProfileRecord[];
     profileWallPosts: ProfileWallPostRecord[];
     pluginInstallations: PluginInstallationRecord[];
@@ -611,6 +613,8 @@ class InMemoryDb {
     coalitionExclusionZones = new Map<string, CoalitionExclusionZoneRecord>();
     /** Disclosure agreements, keyed by consent id. */
     userConsents = new Map<string, UserConsentRecord>();
+    /** Deleted accounts whose access tokens may not have expired yet, keyed by user id. */
+    deletedAccounts = new Map<string, DeletedAccountRecord>();
     /** Member profiles, keyed by user id. */
     memberProfiles = new Map<string, MemberProfileRecord>();
     /** Wall posts, keyed by post id. */
@@ -1232,6 +1236,39 @@ class InMemoryDb {
         if (!record) return 0;
         if (new Date(record.expiresAt).getTime() <= Date.now()) return 0;
         return Math.floor(new Date(record.revokedAt).getTime() / 1000);
+    }
+
+    // --- deleted accounts (docs/security/deleted-account-tokens-2026-11-29.md) ---
+
+    /**
+     * Remember that `userId` was deleted, until the longest-lived access token
+     * it could hold has expired. Call it before deleting the account.
+     */
+    recordDeletedAccount(userId: string, now: Date = new Date()): DeletedAccountRecord {
+        const record: DeletedAccountRecord = {
+            userId,
+            deletedAt: now.toISOString(),
+            expiresAt: new Date(now.getTime() + USER_TOKEN_CUTOFF_TTL_MS).toISOString(),
+        };
+        this.deletedAccounts.set(userId, record);
+        return record;
+    }
+
+    /** True while a deleted account's access tokens could still be unexpired. */
+    isAccountDeleted(userId: string, now: Date = new Date()): boolean {
+        const record = this.deletedAccounts.get(userId);
+        return record !== undefined && new Date(record.expiresAt).getTime() > now.getTime();
+    }
+
+    pruneExpiredDeletedAccounts(now: Date = new Date()): number {
+        let removed = 0;
+        for (const [userId, record] of this.deletedAccounts) {
+            if (new Date(record.expiresAt).getTime() <= now.getTime()) {
+                this.deletedAccounts.delete(userId);
+                removed += 1;
+            }
+        }
+        return removed;
     }
 
     // --- linked accounts (third-party OAuth identity links) ---
@@ -6400,6 +6437,9 @@ export class FileBackedDb extends InMemoryDb {
             (parsed.coalitionExclusionZones ?? []).map((row) => [row.id, row])
         );
         this.userConsents = new Map((parsed.userConsents ?? []).map((row) => [row.id, row]));
+        this.deletedAccounts = new Map(
+            (parsed.deletedAccounts ?? []).map((row) => [row.userId, row])
+        );
         if (parsed.memberProfiles) {
             this.memberProfiles = new Map(parsed.memberProfiles.map((row) => [row.userId, row]));
         }
@@ -6659,6 +6699,7 @@ export class FileBackedDb extends InMemoryDb {
             coalitionCacheReports: [...this.coalitionCacheReports.values()],
             coalitionExclusionZones: [...this.coalitionExclusionZones.values()],
             userConsents: [...this.userConsents.values()],
+            deletedAccounts: [...this.deletedAccounts.values()],
             memberProfiles: [...this.memberProfiles.values()],
             profileWallPosts: [...this.profileWallPosts.values()],
             pluginInstallations: [...this.pluginInstallations.values()],
@@ -6925,6 +6966,18 @@ export class FileBackedDb extends InMemoryDb {
 
     override pruneExpiredRevokedSessions(now: Date = new Date()): number {
         const removed = super.pruneExpiredRevokedSessions(now);
+        if (removed > 0) this.persist();
+        return removed;
+    }
+
+    override recordDeletedAccount(userId: string, now: Date = new Date()): DeletedAccountRecord {
+        const record = super.recordDeletedAccount(userId, now);
+        this.persist();
+        return record;
+    }
+
+    override pruneExpiredDeletedAccounts(now: Date = new Date()): number {
+        const removed = super.pruneExpiredDeletedAccounts(now);
         if (removed > 0) this.persist();
         return removed;
     }

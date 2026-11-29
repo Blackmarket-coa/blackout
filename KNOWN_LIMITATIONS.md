@@ -1100,18 +1100,22 @@ For the source-of-truth triage with tier/owner detail see
     topic and entry links are first-writer-wins, so one request with a
     made-up id leaves a topic without a working discussion.
 
-### Account deletion leaves earlier access tokens working (found 2026-11-22)
+### Account deletion and access tokens (found 2026-11-22, fixed 2026-11-29)
 
--   **Where:** `packages/api/src/services/accountLifecycle.ts`
-    (`confirmAccountDeletion`), `packages/api/src/middleware/auth.ts`.
-    Record: `docs/security/coalition-caches-2026-11-22.md`, "Found on the
-    way".
--   **State:** deleting an account removes its user record and sign-in
-    artifacts, but an access token issued to it before, on another device for
-    instance, is still accepted until it expires. Checked: such a token still
-    creates a mutual-aid post after the deletion. Only the cache and consent
-    routes check that the account still exists. Data written this way belongs
-    to no account, so no later deletion erases it.
+-   **Where:** `packages/api/src/middleware/auth.ts`,
+    `services/accountLifecycle.ts` (`confirmAccountDeletion`), migration
+    `107_deleted_accounts`. Record:
+    `docs/security/deleted-account-tokens-2026-11-29.md`.
+-   **Fixed 2026-11-29:** deleting an account revoked only the token that
+    confirmed it, and in Postgres even that revocation was deleted with the
+    account, so a token on another device worked for up to a day and could
+    write data nothing would erase. The deletion is now recorded for 25
+    hours (the account's id and two times) and every request refuses a token
+    of a recorded account, on every route and after a restart.
+-   **Still open:** an account row deleted by hand in the database leaves its
+    tokens valid until they expire. The simpler rule, refusing any token
+    whose account does not exist, is not in force: 283 of the API's tests
+    sign tokens for accounts they never create.
 
 ## Deferred multi-week workstreams
 

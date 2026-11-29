@@ -16,6 +16,12 @@ export async function authMiddleware(c: Context, next: Next) {
     if (!payload) {
         return c.json({ code: 'unauthorized', message: 'Unauthorized' }, 401);
     }
+    // A deleted account's tokens are still signed and unexpired, and the
+    // revocation rows below go with the account (they reference it), so the
+    // deletion itself is what is remembered, until those tokens have expired.
+    if (db.isAccountDeleted(payload.sub)) {
+        return c.json({ code: 'unauthorized', message: 'Unauthorized' }, 401);
+    }
     if (payload.jti && db.isSessionRevoked(payload.jti)) {
         return c.json({ code: 'session_revoked', message: 'Session has been revoked' }, 401);
     }

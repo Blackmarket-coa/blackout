@@ -2064,6 +2064,17 @@ export interface CoalitionExclusionZoneRecord {
 }
 
 /**
+ * An account that was deleted (migration 107), kept until every access token
+ * issued to it has expired so the auth middleware can refuse them. The id and
+ * two times, nothing else. Keyed in-memory by `userId`.
+ */
+export interface DeletedAccountRecord {
+    userId: string;
+    deletedAt: string;
+    expiresAt: string;
+}
+
+/**
  * One agreement to a disclosure: the kind, the version of the wording, the
  * SHA-256 of the text the person's app showed, and whether they confirmed
  * their age. Kept after withdrawal so the history stays visible to them.

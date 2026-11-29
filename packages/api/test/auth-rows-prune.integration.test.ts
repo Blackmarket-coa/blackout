@@ -96,6 +96,7 @@ test('one pass removes exactly the expired rows from all three tables and keeps 
         revokedSessions: 0,
         pendingOAuthLinks: 0,
         pendingOidcLogins: 0,
+        deletedAccounts: 0,
     });
 });
 

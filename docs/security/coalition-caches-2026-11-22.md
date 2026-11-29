@@ -182,4 +182,5 @@ problems in the first version; each is fixed in `bd9856f0fe` unless noted:
     it expires; only the cache and consent routes check that the account
     still exists. Checked: after `confirmAccountDeletion`, an access token
     signed for the account before it still creates a mutual-aid post
-    (`POST /v1/coalition/mutual-aid`, 201).
+    (`POST /v1/coalition/mutual-aid`, 201). **Fixed 2026-11-29:**
+    `docs/security/deleted-account-tokens-2026-11-29.md`.
