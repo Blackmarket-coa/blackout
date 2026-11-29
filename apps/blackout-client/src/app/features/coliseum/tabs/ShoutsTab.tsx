@@ -101,13 +101,25 @@ function ShoutCard({
                 <button type="button" className={ui.actionButton} onClick={open}>
                     {detail ? '↻ Refresh' : '💬 Open thread'}
                 </button>
-                {detail?.bilateral ? (
+                {detail?.graduation?.canPropose ? (
                     <button
                         type="button"
                         className={ui.chipActive}
                         onClick={() => void onGraduate()}
+                        title="Sends them a challenge. The Match starts only if they accept."
+                        data-testid="coliseum-shout-challenge"
                     >
-                        ⚔️ Formalize into a Match
+                        ⚔️ Challenge them to a Match
+                    </button>
+                ) : null}
+                {detail?.graduation?.matchId ? (
+                    <button
+                        type="button"
+                        className={ui.actionButton}
+                        onClick={() => onGraduated(detail.graduation!.matchId!)}
+                        data-testid="coliseum-shout-match"
+                    >
+                        ⚔️ View the Match
                     </button>
                 ) : null}
             </div>

@@ -220,14 +220,27 @@ test('shout pipeline: shout → drops → bilateral → graduate to match', asyn
     assert.ok(detail.bilateral, 'expected a bilateral exchange to be detected');
     assert.equal(detail.drops.length, 2);
 
+    // Formalizing is a challenge to the other person, not a live match: it
+    // opens when they accept (test/coliseum-shouts-authorization covers who
+    // may ask and what happens on a second ask or a decline).
     const graduated = await app.request(`/v1/coliseum/shouts/${shout.id}/graduate`, {
         method: 'POST',
         headers: auth(shouter),
     });
     assert.equal(graduated.status, 201);
-    const { match } = (await json(graduated)) as { match: { status: string; shoutId: string } };
-    assert.equal(match.status, 'live');
+    const { match } = (await json(graduated)) as {
+        match: { id: string; status: string; shoutId: string; opponentId: string };
+    };
+    assert.equal(match.status, 'pending');
     assert.equal(match.shoutId, shout.id);
+    assert.equal(match.opponentId, responder);
+
+    const accepted = await app.request(`/v1/coliseum/matches/${match.id}/accept`, {
+        method: 'POST',
+        headers: auth(responder),
+    });
+    assert.equal(accepted.status, 200);
+    assert.equal(((await json(accepted)).match as { status: string }).status, 'live');
 });
 
 test('issuing a callout requires auth', async () => {

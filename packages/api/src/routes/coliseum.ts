@@ -55,12 +55,14 @@ import {
 } from '../services/coliseumKnowledge';
 import {
     createShout,
+    getResponseDrop,
     getShout,
-    graduateToMatch,
+    graduationViewFor,
     listRankedResponseDrops,
     listShouts,
     detectShoutBilateral,
     postResponseDrop,
+    proposeGraduation,
     voteResponseDrop,
 } from '../services/coliseumShoutStore';
 import {
@@ -86,7 +88,8 @@ import {
     unpinSessionEvidence,
 } from '../services/coliseumStore';
 import { readJsonBody } from '../middleware/validate';
-import { requireUser } from '../middleware/require-user';
+import { getAuthUser, requireUser } from '../middleware/require-user';
+import { checkRoomMember } from '../services/roomMembershipGate';
 import { createRateLimit } from '../middleware/rate-limit';
 import { CHALLENGE_STATUSES, LEADERBOARD_CATEGORIES, isLeaderboardCategory } from '@blackout/core';
 import {
@@ -1141,13 +1144,38 @@ coliseum.post('/knowledge/explainers/:id/vote', voteRateLimit, async (c) => {
 });
 
 // --- Shouts (unstructured intake) ---
+//
+// A Shout with no Den is public: anyone may read it, anyone signed in may
+// answer it. A Shout associated with a Den (`denRoomId`) is for that Den's
+// members: only a joined member of the room may attach it, read it, answer
+// it, or vote under it, and to everyone else it does not exist (404). Until
+// 2026-11-29 `denRoomId` was any string the author sent, never checked, and
+// every Shout and response was readable signed out (F6-024, F6-025 in
+// docs/security/shouts-authorization-2026-11-29.md).
+//
+// The API checks membership; it does not encrypt. A Den-associated Shout's
+// text and video address are stored by this server like any other Shout's,
+// unlike the messages in the Den itself.
 
 const createShoutSchema = z.object({
     domain: domainEnum.optional(),
     body: z.string().max(2000).optional(),
     media: z.record(z.string(), z.unknown()),
-    denRoomId: z.string().min(1).optional(),
+    denRoomId: z.string().min(1).max(255).optional(),
 });
+
+/** May this viewer see and take part in this Shout? */
+async function maySeeShout(
+    shout: { denRoomId?: string },
+    viewerId: string | null
+): Promise<boolean> {
+    if (!shout.denRoomId) return true;
+    if (!viewerId) return false;
+    return (await checkRoomMember(viewerId, shout.denRoomId)).ok;
+}
+
+const shoutNotFound = (c: Context) =>
+    c.json({ code: 'not_found', message: 'Shout not found' }, 404);
 
 coliseum.post('/shouts', shoutRateLimit, async (c) => {
     const user = requireUser(c, 'Sign in to post a Shout');
@@ -1157,6 +1185,30 @@ coliseum.post('/shouts', shoutRateLimit, async (c) => {
     const media = validateArgumentMedia(parsed.media);
     if (!media)
         return c.json({ code: 'invalid_request', message: 'A valid video is required' }, 400);
+    if (parsed.denRoomId) {
+        const member = await checkRoomMember(user.sub, parsed.denRoomId);
+        if (!member.ok) {
+            const unavailable =
+                member.reason === 'matrix_not_configured' ||
+                member.reason === 'room_check_unavailable';
+            return unavailable
+                ? c.json(
+                      {
+                          code: 'den_check_unavailable',
+                          message:
+                              'Could not check that Den just now. Try again, or post without a Den.',
+                      },
+                      503
+                  )
+                : c.json(
+                      {
+                          code: 'not_den_member',
+                          message: 'You can only post a Shout into a Den you are a member of.',
+                      },
+                      403
+                  );
+        }
+    }
     const shout = createShout({
         authorId: user.sub,
         domain: parsed.domain as never,
@@ -1169,19 +1221,26 @@ coliseum.post('/shouts', shoutRateLimit, async (c) => {
 
 const shoutsQuerySchema = z.object({ domain: domainEnum.optional() });
 
-coliseum.get('/shouts', (c) => {
+coliseum.get('/shouts', async (c) => {
     const parsed = shoutsQuerySchema.safeParse(c.req.query());
     if (!parsed.success) return c.json({ code: 'invalid_request', message: 'Invalid query' }, 400);
-    return c.json({ shouts: listShouts({ domain: parsed.data.domain as never }) });
+    const viewerId = getAuthUser(c)?.sub ?? null;
+    const visible = [];
+    for (const shout of listShouts({ domain: parsed.data.domain as never })) {
+        if (await maySeeShout(shout, viewerId)) visible.push(shout);
+    }
+    return c.json({ shouts: visible });
 });
 
-coliseum.get('/shouts/:id', (c) => {
+coliseum.get('/shouts/:id', async (c) => {
     const shout = getShout(c.req.param('id'));
-    if (!shout) return c.json({ code: 'not_found', message: 'Shout not found' }, 404);
+    const viewerId = getAuthUser(c)?.sub ?? null;
+    if (!shout || !(await maySeeShout(shout, viewerId))) return shoutNotFound(c);
     return c.json({
         shout,
         drops: listRankedResponseDrops(shout.id),
         bilateral: detectShoutBilateral(shout.id),
+        graduation: graduationViewFor(shout.id, viewerId),
     });
 });
 
@@ -1198,13 +1257,15 @@ coliseum.post('/shouts/:id/drops', shoutRateLimit, async (c) => {
     const media = validateArgumentMedia(parsed.media);
     if (!media)
         return c.json({ code: 'invalid_request', message: 'A valid video is required' }, 400);
+    const shout = getShout(c.req.param('id') ?? '');
+    if (!shout || !(await maySeeShout(shout, user.sub))) return shoutNotFound(c);
     const drop = postResponseDrop({
-        shoutId: c.req.param('id') ?? '',
+        shoutId: shout.id,
         authorId: user.sub,
         body: parsed.body,
         media,
     });
-    if (!drop) return c.json({ code: 'not_found', message: 'Shout not found' }, 404);
+    if (!drop) return shoutNotFound(c);
     return c.json({ drop }, 201);
 });
 
@@ -1215,22 +1276,112 @@ coliseum.post('/shouts/drops/:dropId/vote', shoutRateLimit, async (c) => {
     if (user instanceof Response) return user;
     const parsed = await readJsonBody(c, dropVoteSchema);
     if (parsed instanceof Response) return parsed;
-    const drop = voteResponseDrop(c.req.param('dropId') ?? '', user.sub, parsed.direction);
-    if (!drop) return c.json({ code: 'not_found', message: 'Response drop not found' }, 404);
+    const dropNotFound = () =>
+        c.json({ code: 'not_found', message: 'Response drop not found' }, 404);
+    const existing = getResponseDrop(c.req.param('dropId') ?? '');
+    const shout = existing ? getShout(existing.shoutId) : null;
+    if (!existing || !shout || !(await maySeeShout(shout, user.sub))) return dropNotFound();
+    const drop = voteResponseDrop(existing.id, user.sub, parsed.direction);
+    if (!drop) return dropNotFound();
+    if (drop === 'own_drop') {
+        return c.json({ code: 'own_drop', message: 'You cannot vote on your own response.' }, 403);
+    }
     return c.json({ drop }, 201);
 });
 
-coliseum.post('/shouts/:id/graduate', shoutRateLimit, (c) => {
+const graduateSchema = z.object({ responderId: z.string().min(1).max(255).optional() });
+
+const graduationRefusals = {
+    den_associated: {
+        status: 409,
+        message: 'A Shout in a Den cannot become a public Match.',
+    },
+    not_bilateral: {
+        status: 409,
+        message: 'This shout has not become a bilateral fight yet',
+    },
+    not_a_party: {
+        status: 403,
+        message: 'Only the two people in this exchange can formalize it.',
+    },
+    unknown_responder: {
+        status: 400,
+        message: 'That person has not responded to this Shout.',
+    },
+    already_graduated: {
+        status: 409,
+        message: 'This Shout already has a Match.',
+    },
+    declined: {
+        status: 409,
+        message: 'They declined. They can still challenge you from this Shout.',
+    },
+} as const;
+
+/**
+ * Offer to formalize a bilateral exchange: a Callout from the caller to the
+ * other party, `pending` until that person accepts it
+ * (`POST /matches/:id/accept`). See `proposeGraduation`.
+ */
+coliseum.post('/shouts/:id/graduate', shoutRateLimit, async (c) => {
     const user = requireUser(c, 'Sign in to formalize a match');
     if (user instanceof Response) return user;
-    const match = graduateToMatch(c.req.param('id') ?? '');
-    if (!match) {
+    // The body is optional: the shouter may name which responder they mean.
+    let options: z.infer<typeof graduateSchema> = {};
+    const raw = await c.req.text();
+    if (raw.trim()) {
+        let body: unknown;
+        try {
+            body = JSON.parse(raw);
+        } catch {
+            return c.json(
+                { code: 'invalid_request', message: 'Request body must be valid JSON' },
+                400
+            );
+        }
+        const parsedBody = graduateSchema.safeParse(body);
+        if (!parsedBody.success) {
+            return c.json(
+                { code: 'invalid_request', message: 'Request body failed validation' },
+                400
+            );
+        }
+        options = parsedBody.data;
+    }
+
+    const shout = getShout(c.req.param('id') ?? '');
+    if (!shout || !(await maySeeShout(shout, user.sub))) return shoutNotFound(c);
+
+    // A graduation is a Callout, so the cool-down after a Match applies to it.
+    const lastEnded = lastMatchEndedAt(user.sub);
+    if (isUnderCooldown(lastEnded)) {
         return c.json(
-            { code: 'not_bilateral', message: 'This shout has not become a bilateral fight yet' },
+            {
+                code: 'cooldown',
+                message: 'You are within the 48-hour cool-down after your last match.',
+                details: { remainingMs: cooldownRemainingMs(lastEnded) },
+            },
             409
         );
     }
-    return c.json({ match }, 201);
+
+    const result = proposeGraduation(shout.id, user.sub, options);
+    if (!result.ok) {
+        if (result.reason === 'not_found') return shoutNotFound(c);
+        const refusal = graduationRefusals[result.reason];
+        return c.json(
+            {
+                code: result.reason,
+                message: refusal.message,
+                ...(result.matchId ? { details: { matchId: result.matchId } } : {}),
+            },
+            refusal.status
+        );
+    }
+    return c.json(
+        { match: result.match, challengeStatus: challengeStatusFor(result.match) },
+        result.created ? 201 : 200
+    );
 });
 
 export default coliseum;

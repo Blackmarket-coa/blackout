@@ -1080,6 +1080,26 @@ For the source-of-truth triage with tier/owner detail see
     the account is gone. Moderators are the administrators in
     `BLACKOUT_ADMIN_USERS`.
 
+### Shouts in a Den: access-checked, not encrypted; other Den links unchecked (2026-11-29)
+
+-   **Where:** `packages/api/src/routes/coliseum.ts` (Shouts),
+    `services/roomMembershipGate.ts`. Record:
+    `docs/security/shouts-authorization-2026-11-29.md`.
+-   **Fixed 2026-11-29:** a Shout could name any string as its Den and was
+    readable signed out with its responses; a response's author could vote
+    for it; any signed-in person could open a live Match between two other
+    people from their exchange. Now a Den-associated Shout takes membership
+    of that room to attach, read, answer or vote under; authors cannot vote
+    for their own responses; formalizing is a challenge the other person must
+    accept, one per Shout.
+-   **Still true:** the API checks membership but stores a Den-associated
+    Shout's text and video address in the clear, unlike the Den's own
+    messages. A membership answer is remembered for 30 seconds. The
+    discussion-Den links on topics, challenge entries, Matches and coalition
+    feed items still take any room id from any signed-in person, and the
+    topic and entry links are first-writer-wins, so one request with a
+    made-up id leaves a topic without a working discussion.
+
 ### Account deletion leaves earlier access tokens working (found 2026-11-22)
 
 -   **Where:** `packages/api/src/services/accountLifecycle.ts`
