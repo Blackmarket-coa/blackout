@@ -368,14 +368,24 @@ export const migrateDown = async (options: MigrateOptions): Promise<MigrationFil
     return reverted;
 };
 
-export const status = async (
-    options: Omit<MigrateOptions, 'targetOrdinal'>
-): Promise<{
+export interface MigrationStatus {
     pending: MigrationFile[];
     applied: AppliedMigration[];
     drift: ChecksumMismatch[];
-}> => {
+    /**
+     * Applied to the database, with no file in this build: the database is
+     * ahead of the code. In production the API refuses to start in that state
+     * (verifyMigrationChecksums, `missingOnDisk`), which is what an older
+     * image meets after a newer one has migrated.
+     */
+    unknownToThisBuild: AppliedMigration[];
+}
+
+export const status = async (
+    options: Omit<MigrateOptions, 'targetOrdinal'>
+): Promise<MigrationStatus> => {
     const all = discoverMigrations(options.migrationsDir);
+    const onDisk = new Set(all.map((m) => m.id));
     return withPooledClient(options.pool, async (client) => {
         await ensureSchemaMigrations(client);
         const applied = await fetchApplied(client);
@@ -384,8 +394,66 @@ export const status = async (
             pending: all.filter((m) => !appliedIds.has(m.id)),
             applied,
             drift: detectChecksumDrift(applied, all),
+            unknownToThisBuild: applied.filter((m) => !onDisk.has(m.id)),
         };
     });
+};
+
+/** Exit codes of `migrate status`. */
+export const STATUS_EXIT_DRIFT = 3;
+export const STATUS_EXIT_DATABASE_AHEAD = 4;
+
+/**
+ * What `migrate status` prints and exits with. Pure, for tests. The `[x]` and
+ * `[ ]` lines keep their form: deploy tooling reads them.
+ */
+export const formatStatus = (
+    snapshot: MigrationStatus
+): { out: string[]; err: string[]; exitCode: number } => {
+    const { pending, applied, drift, unknownToThisBuild } = snapshot;
+    const unknown = new Set(unknownToThisBuild.map((m) => m.id));
+    const out = [`Applied: ${applied.length}, Pending: ${pending.length}`];
+    for (const m of applied) {
+        const mark = unknown.has(m.id) ? '[?]' : '[x]';
+        out.push(`  ${mark} ${m.id} (${m.appliedAt.toISOString()})`);
+    }
+    for (const m of pending) out.push(`  [ ] ${m.id}`);
+
+    const err: string[] = [];
+    if (drift.length > 0) {
+        err.push(`\nCHECKSUM DRIFT — ${drift.length} applied migration(s) edited since apply:`);
+        for (const d of drift) {
+            err.push(
+                `  ! ${d.id}: recorded ${d.recorded.slice(0, 12)}… on-disk ${d.actual.slice(
+                    0,
+                    12
+                )}…`
+            );
+        }
+    }
+    if (unknownToThisBuild.length > 0) {
+        const lowest = Math.min(...unknownToThisBuild.map((m) => m.ordinal));
+        err.push(
+            `\nDATABASE AHEAD OF THIS BUILD — ${unknownToThisBuild.length} applied migration(s) ` +
+                'marked [?] have no file here.'
+        );
+        err.push(
+            '  In production the API refuses to start against this database. Either run a build'
+        );
+        err.push(
+            `  that has them, or revert them first FROM that newer build: migrate down --target ${
+                lowest - 1
+            }`
+        );
+        err.push('  (a down migration drops what it added; take a backup first).');
+    }
+    const exitCode =
+        drift.length > 0
+            ? STATUS_EXIT_DRIFT
+            : unknownToThisBuild.length > 0
+            ? STATUS_EXIT_DATABASE_AHEAD
+            : 0;
+    return { out, err, exitCode };
 };
 
 // ---------------------------------------------------------------------------
@@ -450,25 +518,11 @@ const runCli = async () => {
                 break;
             }
             case 'status': {
-                const { pending, applied, drift } = await status({ pool, migrationsDir });
-                console.log(`Applied: ${applied.length}, Pending: ${pending.length}`);
-                for (const m of applied)
-                    console.log(`  [x] ${m.id} (${m.appliedAt.toISOString()})`);
-                for (const m of pending) console.log(`  [ ] ${m.id}`);
-                if (drift.length > 0) {
-                    console.error(
-                        `\nCHECKSUM DRIFT — ${drift.length} applied migration(s) edited since apply:`
-                    );
-                    for (const d of drift) {
-                        console.error(
-                            `  ! ${d.id}: recorded ${d.recorded.slice(
-                                0,
-                                12
-                            )}… on-disk ${d.actual.slice(0, 12)}…`
-                        );
-                    }
-                    process.exit(3);
-                }
+                const report = formatStatus(await status({ pool, migrationsDir }));
+                for (const line of report.out) console.log(line);
+                for (const line of report.err) console.error(line);
+                // Set, not exit(): the pool below still has to close.
+                process.exitCode = report.exitCode;
                 break;
             }
             default:

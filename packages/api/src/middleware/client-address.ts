@@ -44,7 +44,10 @@ export interface TrustedProxies {
     list: BlockList;
     /** How many entries were accepted; 0 means "not configured". */
     size: number;
-    /** Entries that could not be read, for the boot warning. */
+    /**
+     * Entries that could not be read. config/env.ts refuses a production boot
+     * while there are any, and warns elsewhere.
+     */
     rejected: string[];
 }
 
@@ -124,22 +127,16 @@ export const resolveClientAddress = (inputs: AddressInputs, config: AddressConfi
     return (inputs.realIp ?? 'local').trim() || 'local';
 };
 
-const parsedHops = Number.parseInt(process.env.TRUSTED_PROXY_HOPS ?? '', 10);
-const envConfig: AddressConfig = {
-    trusted: parseTrustedProxies(process.env.TRUSTED_PROXY_CIDRS),
-    hops: Number.isFinite(parsedHops) && parsedHops > 0 ? parsedHops : 1,
+/** Parse `TRUSTED_PROXY_HOPS`: a positive whole number, else 1. */
+export const parseProxyHops = (value: string | undefined): number => {
+    const parsed = Number.parseInt(value ?? '', 10);
+    return Number.isFinite(parsed) && parsed > 0 ? parsed : 1;
 };
 
-/** What `TRUSTED_PROXY_CIDRS` was read as, for the boot log. */
-export const trustedProxySummary = (): {
-    configured: number;
-    rejected: string[];
-    hops: number;
-} => ({
-    configured: envConfig.trusted.size,
-    rejected: envConfig.trusted.rejected,
-    hops: envConfig.hops,
-});
+const envConfig: AddressConfig = {
+    trusted: parseTrustedProxies(process.env.TRUSTED_PROXY_CIDRS),
+    hops: parseProxyHops(process.env.TRUSTED_PROXY_HOPS),
+};
 
 const peerOf = (c: Context): string | undefined => {
     try {

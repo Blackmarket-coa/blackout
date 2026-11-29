@@ -7,9 +7,12 @@ import { PGlite } from '@electric-sql/pglite';
 import {
     discoverMigrations,
     fetchApplied,
+    formatStatus,
     migrateDown,
     migrateUp,
     status,
+    STATUS_EXIT_DATABASE_AHEAD,
+    STATUS_EXIT_DRIFT,
 } from '../src/db/migrate';
 
 // Adapter so PGlite (which exposes its own .query) satisfies our PgClient
@@ -201,6 +204,84 @@ test('status reports applied vs pending', async () => {
         assert.equal(snapshot.applied.length, 1);
         assert.equal(snapshot.pending.length, 1);
         assert.equal(snapshot.applied[0].id, '001_one');
+    } finally {
+        await pool.end();
+    }
+});
+
+// An older build against a database a newer build has migrated: what an image
+// rollback meets. In production the API refuses to start there
+// (verifyMigrationChecksums, missingOnDisk); `migrate status` has to say so
+// before anyone switches images, and used to exit 0.
+test('status from an older build reports the migrations it does not have, and how to revert them', async () => {
+    const newer = mkdtempSync(join(tmpdir(), 'migrate-newer-'));
+    const older = mkdtempSync(join(tmpdir(), 'migrate-older-'));
+    for (const dir of [newer, older]) {
+        writeMigration(dir, '001_one.sql', 'CREATE TABLE one (id INT);');
+        writeMigration(dir, '007_seven.up.sql', 'CREATE TABLE seven (id INT);');
+        writeMigration(dir, '007_seven.down.sql', 'DROP TABLE seven;');
+    }
+    writeMigration(newer, '008_eight.up.sql', 'CREATE TABLE eight (id INT);');
+    writeMigration(newer, '008_eight.down.sql', 'DROP TABLE eight;');
+    writeMigration(newer, '009_nine.up.sql', 'CREATE TABLE nine (id INT);');
+    writeMigration(newer, '009_nine.down.sql', 'DROP TABLE nine;');
+
+    const db = new PGlite();
+    const pool = wrap(db);
+    try {
+        await migrateUp({ pool, migrationsDir: newer });
+
+        // The newer build sees nothing wrong.
+        const current = formatStatus(await status({ pool, migrationsDir: newer }));
+        assert.equal(current.exitCode, 0);
+        assert.deepEqual(current.err, []);
+        assert.equal(current.out.filter((line) => line.includes('[x]')).length, 4);
+
+        // The older one is behind the database.
+        const snapshot = await status({ pool, migrationsDir: older });
+        assert.deepEqual(
+            snapshot.unknownToThisBuild.map((m) => m.id),
+            ['008_eight', '009_nine']
+        );
+        assert.deepEqual(snapshot.pending, []);
+        const report = formatStatus(snapshot);
+        assert.equal(report.exitCode, STATUS_EXIT_DATABASE_AHEAD);
+        assert.equal(report.out[0], 'Applied: 4, Pending: 0');
+        assert.ok(report.out.some((line) => line.startsWith('  [x] 007_seven (')));
+        assert.ok(report.out.some((line) => line.startsWith('  [?] 008_eight (')));
+        assert.ok(report.out.some((line) => line.startsWith('  [?] 009_nine (')));
+        const explained = report.err.join('\n');
+        assert.match(explained, /DATABASE AHEAD OF THIS BUILD — 2 applied migration/);
+        assert.match(explained, /refuses to start/);
+        assert.match(explained, /migrate down --target 7\b/, 'the ordinal to stop after');
+
+        // That command, run from the newer build, is what makes the older one current.
+        await migrateDown({ pool, migrationsDir: newer, targetOrdinal: 7 });
+        const reverted = formatStatus(await status({ pool, migrationsDir: older }));
+        assert.equal(reverted.exitCode, 0);
+        assert.deepEqual(reverted.err, []);
+    } finally {
+        await pool.end();
+    }
+});
+
+test('status exits with the drift code when an applied migration was edited, whatever else is wrong', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'migrate-status-drift-'));
+    writeMigration(dir, '001_one.sql', 'CREATE TABLE one (id INT);');
+    writeMigration(dir, '007_seven.up.sql', 'CREATE TABLE seven (id INT);');
+    const older = mkdtempSync(join(tmpdir(), 'migrate-status-drift-older-'));
+    writeMigration(older, '001_one.sql', 'CREATE TABLE one (id INT, edited INT);');
+
+    const db = new PGlite();
+    const pool = wrap(db);
+    try {
+        await migrateUp({ pool, migrationsDir: dir });
+        const report = formatStatus(await status({ pool, migrationsDir: older }));
+        assert.equal(report.exitCode, STATUS_EXIT_DRIFT);
+        const explained = report.err.join('\n');
+        assert.match(explained, /CHECKSUM DRIFT — 1 applied migration/);
+        assert.match(explained, /DATABASE AHEAD OF THIS BUILD — 1 applied migration/);
+        assert.match(explained, /migrate down --target 6\b/);
     } finally {
         await pool.end();
     }
