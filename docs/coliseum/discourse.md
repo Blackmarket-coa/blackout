@@ -197,3 +197,11 @@ Coliseum is human-centered. AI tooling is confined to AI dens
 ([`packages/core/src/den/classification.ts`](../../packages/core/src/den/classification.ts));
 the `aiToolsEnabled` gate keeps human reasoning and accountable, evidence-driven
 debate the default everywhere else.
+
+## Product direction and research expansion — November 29, 2026
+
+Read the [full strategy and 192-topic catalog](STRATEGY_AND_TOPIC_CATALOG.md) for the user-directed next experience. **Coliseum is edutainment within Blackout.** The implementation descriptions above retain their source-review scope; this target plan does not assert that new behavior is delivered.
+
+The target vertical feed uses swipes to navigate; agreement, disagreement and voting require explicit controls. This supersedes swipe-to-vote as product direction and requires a deliberate implementation/migration before runtime behavior changes. Preserve historical scoring and make new-round rules explicit. Audience winners, evidence findings and community decisions are separate outcomes.
+
+[Global creator-income research](../research/LIVESTREAM_CREATOR_INCOME_AND_RECORDED_VIDEO.md) adds equivalent useful participation for replays and recorded videos, timestamped sources/questions, later responses, valid current offers and separately labeled new rounds. Never represent a recording as a live host, or let later support rewrite a closed contest. Existing AI-den authorization remains in force; research assistance is not a global AI enablement.

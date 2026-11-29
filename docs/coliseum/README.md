@@ -147,3 +147,7 @@ attempts, claims, or status. The Coalition primitive gives us:
 In other words: the Coliseum is a dog-fooding exercise. We're using the
 platform's own organizational primitive to coordinate the testing of the
 platform.
+
+## Broader Coliseum product strategy — November 29, 2026
+
+The historical test-flight Coalition described above remains distinct from **Coliseum, the edutainment experience inside Blackout**. The [full strategy and 192-topic catalog](STRATEGY_AND_TOPIC_CATALOG.md) now records the durable topic/evidence database, TikTok-style video layout, live controls, Armory research, automatic topic intake, community experiments and revisable conclusions. See [creator income research](../research/LIVESTREAM_CREATOR_INCOME_AND_RECORDED_VIDEO.md) for live and recorded earning/participation opportunities. This documentation does not seed application records or alter existing runtime behavior.

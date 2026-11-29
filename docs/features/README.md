@@ -45,3 +45,11 @@ See `docs/blackout-reuse-completion-tracker.md` for the detailed evidence and ex
 - [Blackout responsibility map](OVERVIEW.md#ecosystem-business-and-organization-gaps--november-28-2026) — primary ownership of G09 plus explicit cross-app boundaries.
 
 The register is a planning snapshot. It does not promote partial or proposed capabilities to deployed or verified status.
+
+## Coliseum strategy and research — November 29, 2026
+
+- [192-topic Coliseum strategy](../coliseum/STRATEGY_AND_TOPIC_CATALOG.md) — edutainment, durable evidence records, Armory research, source intake and topic watching.
+- [Live and recorded participation map](BLACKOUT_LIVE_PARTICIPATION_FEATURE_MAP.md) — LIVE-01–LIVE-13 plus COL-R01–COL-R10 target requirements.
+- [Global creator-income research](../research/LIVESTREAM_CREATOR_INCOME_AND_RECORDED_VIDEO.md) — regional mechanisms, experience gaps, recorded equivalents and pilot measures.
+
+These plans do not extend the verified implementation claims elsewhere in this index.

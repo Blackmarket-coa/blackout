@@ -249,3 +249,15 @@ Use the [FBM unified portal integration contract](../coalitions/FBM_UNIFIED_PORT
 ## Live participation feature map — November 27, 2026
 
 The [live participation feature map](../features/BLACKOUT_LIVE_PARTICIPATION_FEATURE_MAP.md) records host/panel controls, timed turns, speaker priority, chat, gifts, configurable perks, drop/revive seats, gift goals, watch missions, joining, recognition, live counters and recorded participation. Its status ledger separates partial code from proposed mechanics and unverified integration. Blackout owns runtime room actions, Forge advanced setup/authoring and FBM payment fulfillment; apply the map's execution and acceptance requirements before exposing any effect.
+
+## Durable topics, discovery and recorded participation — November 29, 2026
+
+The [full Coliseum strategy](../coliseum/STRATEGY_AND_TOPIC_CATALOG.md) adds the complete 192-topic catalog, 20 Armory resource families, 18 source-intake groups, recent-topic discovery and private topic watching. **Coliseum is edutainment on Blackout**, with ordinary participation usable independently of Forge.
+
+- Search recent topics from Home and Go live; filter by time, subject, geography, network, source kind and language, including official-only and upcoming events. A topic watch follows its evolving record, distinct from watching a live video. Default watches are private, with explicit notification and stop controls.
+- Armory sources attach to exact claims and passages with provenance, methods, limits, versions and corrections. Front relevant evidence with visible reasons, preserve strong challenges, and separate popularity, host pins and payment from evidence assessment.
+- Portable reputation retains issuer, domain, date, evidence, expiry/revocation and user-selected disclosure; it is not a universal score or automatically shared balance. Creator campaigns use appropriately aggregated, dated geographic data rather than inferred individual politics or finances.
+- Crosspost from one creator workspace without Blackout exclusivity or arbitrary destination restrictions; disclose external API/rights limits and offer export when direct posting is unsupported.
+- [The creator-income study](../research/LIVESTREAM_CREATOR_INCOME_AND_RECORDED_VIDEO.md) maps live and recorded support, timestamped questions, response videos, sources, legitimate offers, finite workshops and paid contributor roles. Preserve closed outcomes and distinguish current actions from recorded chat/results.
+
+Existing app navigation, privacy plans, [Forge ownership](FORGE_INTEGRATION.md), one-time enhancement policy and scoped verification evidence remain in force. This addition does not implement the database or enable new billing.

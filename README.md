@@ -634,3 +634,14 @@ Blackout retains its social/community and Matrix service authority; these refere
 - [Blackmask software map](https://github.com/Blackmarket-coa/blackmask/blob/main/docs/black-mask/software-map.md) — the six Privacy sections, workflow ownership and cross-app handoffs.
 
 These are planning and evaluation references. Feature implementation, dependency adoption and production readiness require their own evidence.
+
+## Problem registry, Coliseum research and creator participation — November 29, 2026
+
+Coliseum is edutainment within Blackout: a vertical video experience connected to a durable, searchable learning record. These are target requirements, separate from verified release behavior.
+
+- [Full Coliseum strategy and 192 debate topics](docs/coliseum/STRATEGY_AND_TOPIC_CATALOG.md): problem attribution, Armory evidence, official source intake, recent-topic search, private topic watching, contests, experiments and revisable conclusions.
+- [Global livestream income and recorded-video opportunities](docs/research/LIVESTREAM_CREATOR_INCOME_AND_RECORDED_VIDEO.md): 20 research sources, participant/earning gaps, live-to-recorded participation, pilots and outcome measures.
+- [FBM problem registry](https://github.com/Blackmarket-coa/free-black-market/blob/main/docs/FBM_PROBLEM_REGISTRY_AND_LONG_TERM_GOALS.md): 48 families with existing-work highlights and near, medium and long horizons.
+- [Participation and research feature map](docs/features/BLACKOUT_LIVE_PARTICIPATION_FEATURE_MAP.md#problem-records-armory-and-recorded-participation--november-29-2026): delivery boundaries and acceptance.
+
+Use explicit participation controls; feed navigation never silently votes or enables camera/microphone. Audience winners, evidence findings and community decisions remain separate.

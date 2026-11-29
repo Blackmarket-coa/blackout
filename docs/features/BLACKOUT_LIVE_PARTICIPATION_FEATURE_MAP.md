@@ -52,3 +52,23 @@ Inspected foundations: `features/coliseum/tabs/LiveTab.tsx`, `features/streams/L
 
 Deliver the composed room and role/media enforcement first; then authoritative timers and participation, gift/points fulfillment, the host-configured perk executor, goals/missions/recognition, and live-to-recorded acceptance. Keep unready actions hidden and avoid readiness claims from registry entries or source presence alone.
 
+## Problem records, Armory and recorded participation — November 29, 2026
+
+**Status: planned requirements, not newly verified code.** [Full strategy](../coliseum/STRATEGY_AND_TOPIC_CATALOG.md) · [20-source creator research](../research/LIVESTREAM_CREATOR_INCOME_AND_RECORDED_VIDEO.md) · [FBM registry](https://github.com/Blackmarket-coa/free-black-market/blob/main/docs/FBM_PROBLEM_REGISTRY_AND_LONG_TERM_GOALS.md). Keep LIVE-01–LIVE-13 stable; the IDs below extend their research and action dependencies.
+
+| ID | Surface and owner | Required behavior and acceptance |
+| --- | --- | --- |
+| COL-R01 | Blackout topic record | Preserve 192 shared seed IDs across 48 families; connect claims, sources, debates, media, proposals, experiments and versioned conclusions. Unknown solutions and disputed causes remain visible. |
+| COL-R02 | Coliseum Armory | Integrate the 20-resource catalog incrementally; exact claim/passages, method/scope, original locator, rights/access and correction state. Overview/direct evidence/challenge/unreviewed groups explain ranking without bought authority. |
+| COL-R03 | Blackout source intake | 18 catalog groups include CISA, labor/economic/demographic/agricultural releases, scientific repositories, weather, election offices and licensed news. Preserve provenance, date/revisions, deduplication and adapter health; publication is not proof of a problem. |
+| COL-R04 | Home and Go live | Search recent/upcoming topics with explicit filters; prepare question and Armory bundle. Watch topic is private by default, independently controlled from video playback, notifications, group joining and marketing. |
+| COL-R05 | Coliseum vertical feed | Clearly distinguish live, replay and clip; navigation never votes. Preserve context after opening sources, accessible audio/captions and explicit camera/mic consent. |
+| COL-R06 | Recorded participation | Timestamped questions/sources/corrections, later replies and separately eligible new rounds. Historical results/chat stay historical; expired stage effects stay off. Personal speaker mute requires separable media tracks or an honest limitation. |
+| COL-R07 | Creator work and commerce | Valid current offers, finite services, one-time support/products and agreed paid roles. Show local-currency cost, recipient, deductions, pending/available funds and cashout terms; no universal net payout claim. |
+| COL-R08 | Coalition action | Link debate proposals to consented projects/tasks, resources, map/IRL activity and experiments; return methods, results and limitations to the topic, with supported FBM/Blackstar handoffs. |
+| COL-R09 | Privacy and technical tools | Blackmask owns private research/coordination/protection; Forge owns advanced adapters/hosting/authoring. Permission-check before indexing/search/AI and publishing; no private workspace or watch-list leakage. |
+| COL-R10 | Reputation and campaigns | Domain-specific, evidenced, revocable portable contributions; aggregated campaign geography with dates. No bought expertise/votes or inferred individual political/financial profiles. |
+
+Acceptance includes corrected/retracted studies, missing full text, statistical revisions, duplicate releases, expired weather alerts, preliminary/certified election results, stale adapters, private membership changes, ended sessions, invalid offers and recorded-content labels. Treat imported text as untrusted data; constrain fetchers and prevent internal-network requests or embedded instructions from becoming actions. Existing AI-den gates still apply.
+
+Evaluate median creator net income per total work hour, payout/fulfillment completion, useful replay contributions, learning, corrections, community outcomes and moderation burden. Gross gifts, watch time and crowd winners alone do not establish success.
