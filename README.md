@@ -24,6 +24,8 @@ Capacitor mobile, a Synapse-derived homeserver, and a Node/Hono API server.
 
 ## Product direction: meaningful participation
 
+**Live debate direction (December 13, 2026):** [Familiar live participation, quick in-room evidence, member-connected AI and human/AI matches](docs/coliseum/LIVE_DEBATE_PARITY_EVIDENCE_AND_AI_MATCHES.md) records planned requirements and open acceptance checks. AI competitors are clearly labeled and host-enabled; encrypted/Blackmask content remains excluded from AI access. This is a documentation update, not a shipped-feature claim.
+
 **App experience direction (2026-11-20):** [Blackout app plan](docs/product/BLACKOUT_APP_PLAN.md) defines Home, Coalition, Coliseum, and You; a complete nested-tab migration map; contribution-based standing and measured reach; crowd participation; creator workflows; and iOS/Android acceptance. It preserves the Circle/Reach contract and records planned work separately from existing code and verified availability.
 
 **FBM integration direction (2026-11-12):** [Coalition integration contract](docs/coalitions/FBM_UNIFIED_PORTAL_INTEGRATION.md) records reuse of the existing Coalition map, needs/resources/projects/tasks, events and chat inside FBM's character-built unified member portal. FBM owns the market/equipment/checkout; Blackstar owns transport operations. This is an integration plan, not a claim the composed experience is deployed.

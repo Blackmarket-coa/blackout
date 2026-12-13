@@ -303,3 +303,13 @@ Keep normal go-live, participant/moderator actions, prepared-profile selection, 
 
 Durable creator drafts and the actual payload-to-FBM-signing/entitlement/install handoff are priority gaps before editor expansion. Forty researched patterns are mapped in [Forge's product map](https://github.com/Blackmarket-coa/Forge/blob/master/PRODUCT_MAP.md); this is planning and integration scope, not a claim of shipped parity. Preserve the subsequent live participation, privacy and domain authority decisions elsewhere in this plan.
 
+
+## Coliseum live continuity and evidence tools — December 13, 2026
+
+**Planned scope extension:** [Live debate parity, fast evidence and human/AI matches](../coliseum/LIVE_DEBATE_PARITY_EVIDENCE_AND_AI_MATCHES.md). No implementation or deployment is established by this documentation update.
+
+Keep the familiar stage/chat/support layout and put Check this claim, Armory research, source comparisons, personal AI, speaker queues and host controls in contextual drawers; retain the current primary navigation. Selecting a comment, permitted caption or replay moment should open an editable claim and precise sources without losing playback or drafts. Manual use survives slow/failed AI.
+
+Host-enabled, clearly labeled human vs AI, AI vs AI and human + AI formats extend human vs human contests. Add independent research duels, evidence challenges and Challenge my position practice, with disclosed assistance, budgets, timers, judging rules, source inspection, feedback and rematches. Crowd choice, evidence assessment and checked task results stay distinct.
+
+Member AI connections show provider/model/operator, selected context, external destination, private/public controls, usage limits and disconnect. Existing AI-den classification/authorization gates and no AI in Blackmask/encrypted content apply. The exception for labeled competitors does not authorize AI personas for sale. Validate touch, keyboard, captions, translation, reduced motion, low bandwidth, reconnect and exact share/signup return journeys using the specification's open checklist.

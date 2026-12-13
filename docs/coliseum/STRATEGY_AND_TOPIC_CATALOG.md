@@ -471,7 +471,7 @@ Default sensitive organizing material to appropriate private scopes. A public su
 
 AI can assist transcription, captioning, translation, duplicate suggestions, search and draft summaries where the capability is useful and verified. Every factual summary must lead back to identifiable underlying material, and consequential publication or assessment must remain reviewable. Label machine assistance and retain correction paths.
 
-AI output is not independent evidence. Do not let generated text silently become a source, a verified claim or a final ruling. Retrieved material can contain misleading instructions; treat it as content to assess. Restrict access before retrieval and summarization so private material cannot leak into public answers. AI personas and simulated participants are not part of this strategy.
+AI output is not independent evidence. Do not let generated text silently become a source, a verified claim or a final ruling. Retrieved material can contain misleading instructions; treat it as content to assess. Restrict access before retrieval and summarization so private material cannot leak into public answers. Clearly labeled AI competitors are permitted only in host-enabled, opt-in Coliseum formats under the [December 13 scoped exception](LIVE_DEBATE_PARITY_EVIDENCE_AND_AI_MATCHES.md#scoped-change-to-the-prior-ai-persona-exclusion). Disguised humans, simulated crowds and fabricated consensus remain excluded; AI-persona merchandise remains outside the creator catalogue.
 
 ## Contribution rewards and creator participation
 
@@ -1116,3 +1116,11 @@ For each comparison record ownership, decision rights, distribution of necessiti
 - [UNEP Global Resources Outlook](https://www.unep.org/en/publications/report/global-resources-outlook-2024) — resource use and environmental pressures.
 
 These are starting references for defined subject areas. Each claim and conclusion in the working database requires its own relevant evidence.
+
+## Fast evidence and human/AI formats — December 13, 2026
+
+The [live debate continuity and AI match specification](LIVE_DEBATE_PARITY_EVIDENCE_AND_AI_MATCHES.md) extends this strategy and LIVE-14–LIVE-20 as **planned requirements**. It records visual-only clip evidence, exact-source claim checking inside the room, member-connected AI, and human vs human / human vs AI / AI vs AI / human + AI formats.
+
+Keep Armory lookup, exact passages, counterevidence and host source queues reachable while playback continues; retrieve existing permitted material first and measure latency before promising live-speed service. Research remains usable manually when inference fails. Link findings/corrections to permanent claims and replay timestamps.
+
+AI matches include independent research duels, evidence challenges and adjustable Challenge my position practice with text/voice, bounded turns, disclosed assistance and inspectable sources. Publish model/operator, source/tool access, budgets, rules and provider-loss handling. Preserve concessions, unresolved questions and replay-linked learning/rematches. Audience preference, evidence review and checked task outcomes remain separate. Existing AI-den eligibility, authorization and the absolute exclusion of AI from Blackmask/encrypted channels continue to apply.

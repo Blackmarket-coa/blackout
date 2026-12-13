@@ -72,3 +72,19 @@ Deliver the composed room and role/media enforcement first; then authoritative t
 Acceptance includes corrected/retracted studies, missing full text, statistical revisions, duplicate releases, expired weather alerts, preliminary/certified election results, stale adapters, private membership changes, ended sessions, invalid offers and recorded-content labels. Treat imported text as untrusted data; constrain fetchers and prevent internal-network requests or embedded instructions from becoming actions. Existing AI-den gates still apply.
 
 Evaluate median creator net income per total work hour, payout/fulfillment completion, useful replay contributions, learning, corrections, community outcomes and moderation burden. Gross gifts, watch time and crowd winners alone do not establish success.
+
+## Live debate continuity, fast evidence and AI matches — December 13, 2026
+
+**Planned; no new code or runtime verification.** The [session specification](../coliseum/LIVE_DEBATE_PARITY_EVIDENCE_AND_AI_MATCHES.md) records the visual-only review of two TikTok live clips, familiar participation requirements, in-room fact checking, member-connected AI and all human/AI match formats. The owner chose to skip audio; no spoken-content findings are asserted. LIVE-01–LIVE-13 and COL-R01–COL-R10 keep their earlier status.
+
+| ID | Surface / requirement | Completion and evidence needed |
+| --- | --- | --- |
+| LIVE-14 | Familiar stage, chat and support composition | Two main tiles plus smaller audio/video seats, active/mute states, empty-seat requests, device preview/consent, replies/mentions/emoji/notices and quieter viewing; participant-targeted gifts with receipts and defined counters/rankings. Verify hidden host/payout flows separately. |
+| LIVE-15 | Quick in-room Check this claim | Select a comment, permitted caption or timestamp; edit the claim; open Armory without losing playback/drafts. Manual entry/search must work without AI. |
+| LIVE-16 | Inspectable evidence and corrections | Precise passage/table/timestamp, original source, dates/scope/definitions, supporting and opposing material; submit/feature/review are distinct. Persist claim/topic/replay links and later corrections. |
+| LIVE-17 | Fast and resilient research | Return permitted existing sources first, stream additional findings, show retrieval/check/review states; measure median/p95 useful-source and assessment latency. Handle stale/missing sources, queue, cancel, reconnect and provider failure without blocking media. |
+| LIVE-18 | Member-connected research AI | IBIS plus supported provider/self-hosted adapters; selected context, identified destination/model/operator, private drafts, approved publication, protected credentials, quotas/cost limits and revocation. Enforce existing AI-den gates and no AI in Blackmask/encrypted content. |
+| LIVE-19 | Human/AI competition and practice | Human vs human, human vs AI, AI vs AI and human + AI teams; research duel, evidence challenge and Challenge my position. Host opt-in, clear labels, disclosed assistance, budgets, source/tool access, timers and failure rules. |
+| LIVE-20 | Results, learning and sharing integrity | Separate audience favorite, evidence assessment and objectively checked task results. Keep independent first AI responses, citations, concessions, uncertainty, review/appeal, replay feedback and accepted rematches. AI agreement and spending cannot establish truth. |
+
+Delivery: composed human room/manual sources → fast cited research → personal AI pilot → bounded human/AI matches. The detailed open acceptance checklist covers mobile/accessibility/translation, permissions, encrypted-boundary revocation, duplicate events/votes, citation accuracy, provider loss, correction continuity and measured cost/moderator effort. The scoped AI-competitor exception does not permit disguised bots, simulated crowds or AI-persona merchandise.

@@ -206,7 +206,7 @@ Progress is recognition of chosen participation. Core privacy and community acce
 
 ## 7. Creator Hub: a complete campaign workspace
 
-Use the [creator-economy plan](BLACKOUT_CREATOR_ECONOMY.md) for the approved product catalogue, participation prompts, and create-to-sale wiring acceptance. AI personas are excluded. A usable maker journey must link the relevant editor, actual deliverable, reviewed listing, audience, buyer ownership, and creator earnings; the documented production artifact-upload gap remains open.
+Use the [creator-economy plan](BLACKOUT_CREATOR_ECONOMY.md) for the approved product catalogue, participation prompts, and create-to-sale wiring acceptance. AI personas remain excluded from the creator product catalogue. The [December 13 scoped exception](../coliseum/LIVE_DEBATE_PARITY_EVIDENCE_AND_AI_MATCHES.md#scoped-change-to-the-prior-ai-persona-exclusion) permits clearly labeled AI competitors only in opt-in Coliseum matches. A usable maker journey must link the relevant editor, actual deliverable, reviewed listing, audience, buyer ownership, and creator earnings; the documented production artifact-upload gap remains open.
 
 During onboarding, creators should be able to define a target audience and campaign goal without repeating basic account setup. Creator setup is a contextual branch that can also be opened later.
 
@@ -261,3 +261,13 @@ The [full Coliseum strategy](../coliseum/STRATEGY_AND_TOPIC_CATALOG.md) adds the
 - [The creator-income study](../research/LIVESTREAM_CREATOR_INCOME_AND_RECORDED_VIDEO.md) maps live and recorded support, timestamped questions, response videos, sources, legitimate offers, finite workshops and paid contributor roles. Preserve closed outcomes and distinguish current actions from recorded chat/results.
 
 Existing app navigation, privacy plans, [Forge ownership](FORGE_INTEGRATION.md), one-time enhancement policy and scoped verification evidence remain in force. This addition does not implement the database or enable new billing.
+
+## Live debate transition and human/AI competition — December 13, 2026
+
+**Planned, not implemented or deployed by this update.** See [full session requirements and acceptance](../coliseum/LIVE_DEBATE_PARITY_EVIDENCE_AND_AI_MATCHES.md) and [LIVE-14–LIVE-20](../features/BLACKOUT_LIVE_PARTICIPATION_FEATURE_MAP.md#live-debate-continuity-fast-evidence-and-ai-matches--december-13-2026).
+
+Preserve familiar multi-seat live stages, empty-seat requests, device consent, active/mute indicators, chat/mentions/emoji/notices, participant-directed support, explained badges/counters/rankings and exact-room sharing. Review unseen host/payout workflows before claiming transition parity. The recordings support visual findings only; audio was intentionally skipped.
+
+Make Check this claim and source inspection available inside the live through Armory: editable claim, precise original evidence, matching definitions, counterevidence, host queue, distinct review states and lasting topic/replay corrections. Return useful existing sources quickly, stream findings and retain manual fallback.
+
+Offer IBIS plus supported member-connected AI with selected context, private drafts, reviewed publication, protected credentials, usage/cost caps and disconnect. Add human vs AI and AI vs AI to human contests and human + AI teams, including research duels, evidence challenges and Challenge my position practice. Publish identities, assistance, resource limits and judging rules; separate audience preference, evidence quality and checked answers. Preserve learning feedback and optional rematches. Host-enabled AI competitors must be labeled; existing no-AI Blackmask/encrypted boundaries and AI-den eligibility gates remain.

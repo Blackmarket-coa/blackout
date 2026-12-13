@@ -172,3 +172,11 @@ These are **planned outputs**, not files that already exist.
 - Release claims clearly distinguish code present, tested staging, and deployed production.
 
 **Operating principle:** Audit everything. Finish what can be finished. Hide what cannot. Preserve future work. Never sacrifice trust or reliability to inflate a feature count.
+
+## December 13, 2026 — Live evidence and human/AI match audit scope
+
+Include the [session specification](coliseum/LIVE_DEBATE_PARITY_EVIDENCE_AND_AI_MATCHES.md) and [LIVE-14–LIVE-20](features/BLACKOUT_LIVE_PARTICIPATION_FEATURE_MAP.md#live-debate-continuity-fast-evidence-and-ai-matches--december-13-2026) in the planned feature inventory. **All new acceptance items are open; this change supplies no runtime pass evidence.**
+
+Audit familiar live participation as one composed journey, in-room claim capture/manual lookup/precise sources/counterevidence, host submission/featuring/review, correction-to-replay continuity, measured retrieval and inference latency, personal AI adapters and clearly labeled human vs AI / AI vs AI / human + AI matches. Include independent first responses, published budgets/assistance/rules, separated crowd/evidence/task results, concessions, provider-loss recovery, learning feedback and rematches.
+
+Verify credential protection, explicit context export, private drafts, publication permission, quotas/cancellation/revocation, endpoint restrictions and hostile source text. Existing AI-den gates must exclude Blackmask/encrypted content before retrieval or dispatch, including queued work/cache eligibility changes. Test supported mobile/desktop/accessibility/translation behavior and duplicate/out-of-order scoring/payment events. Keep unready features gated; existing CPU benchmarks do not prove concurrent live-service latency. Use the full open checklist for evidence packets.
