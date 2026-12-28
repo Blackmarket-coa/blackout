@@ -55,6 +55,12 @@ Once a `needs-review` row has been resolved, edit the row in place to
 
 | Date | Project | Advisory ID | URL | Classification | BMC patch | Reviewer |
 |------|---------|-------------|-----|----------------|-----------|----------|
+| 2026-12-17 | Synapse | GHSA-5932-7xvf-gh5q | https://github.com/element-hq/synapse/security/advisories/GHSA-5932-7xvf-gh5q | needs-review | _(pending)_ | _(automation)_ |
+| 2026-12-17 | Synapse | GHSA-85qm-j8xp-c5c8 | https://github.com/element-hq/synapse/security/advisories/GHSA-85qm-j8xp-c5c8 | needs-review | _(pending)_ | _(automation)_ |
+| 2026-12-17 | Synapse | GHSA-x5rg-w87j-96q7 | https://github.com/element-hq/synapse/security/advisories/GHSA-x5rg-w87j-96q7 | needs-review | _(pending)_ | _(automation)_ |
+| 2026-12-17 | Synapse | GHSA-8rmq-64fp-85fp | https://github.com/element-hq/synapse/security/advisories/GHSA-8rmq-64fp-85fp | needs-review | _(pending)_ | _(automation)_ |
+| 2026-12-17 | Synapse | GHSA-g6m5-2jr6-xcjx | https://github.com/element-hq/synapse/security/advisories/GHSA-g6m5-2jr6-xcjx | needs-review | _(pending)_ | _(automation)_ |
+| 2026-12-17 | Synapse | GHSA-gww6-985p-v6q7 | https://github.com/element-hq/synapse/security/advisories/GHSA-gww6-985p-v6q7 | needs-review | _(pending)_ | _(automation)_ |
 | 2026-07-28 | Synapse | GHSA-hgcg-p9gx-fq5f | https://github.com/element-hq/synapse/security/advisories/GHSA-hgcg-p9gx-fq5f | applicable | ported: commit aee1f86 (29 servlet patterns anchored with `$`); PR #953; details in `docs/security/upstream-advisory-triage-2026-10-09.md` | Claude Code (session_01A7YaaoV5J86sWCToKXNbeW); pending maintainer review |
 | 2026-07-28 | Synapse | GHSA-vh4c-pqh4-w3wq | https://github.com/element-hq/synapse/security/advisories/GHSA-vh4c-pqh4-w3wq | applicable | ported: commit aee1f86 (`UnrecognizedRequestResource.getChild` returns a childless leaf); PR #953; details in `docs/security/upstream-advisory-triage-2026-10-09.md` | Claude Code (session_01A7YaaoV5J86sWCToKXNbeW); pending maintainer review |
 | 2026-07-28 | Synapse | GHSA-6wjm-9p2x-gvpm | https://github.com/element-hq/synapse/security/advisories/GHSA-6wjm-9p2x-gvpm | applicable | ported: commit aee1f86 (multipart rejection, case-insensitive; we also lacked the original GHSA-rfq8 fix); PR #953; details in `docs/security/upstream-advisory-triage-2026-10-09.md` | Claude Code (session_01A7YaaoV5J86sWCToKXNbeW); pending maintainer review |
